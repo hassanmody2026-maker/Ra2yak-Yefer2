@@ -39,21 +39,25 @@
     }) + " جنيه";
   }
 
-  // التحقق من حساب الشركة أو المدير من قاعدة البيانات
+  // السماح لحساب المدير الوحيد بمعاينة بوابة الشركات دون تغيير دوره.
+  // تظل سياسات RLS في Supabase هي الحماية الفعلية لعمليات قاعدة البيانات.
   async function isCompanyOrAdmin(user) {
-    if (user?.user_metadata?.account_type === "company") {
-      isAdminPreview = false;
+    const PLATFORM_ADMIN_ID = "e2f8dc92-6b96-41a0-9f39-deffe7cc31a3";
+
+    if (user?.id === PLATFORM_ADMIN_ID) {
+      isAdminPreview = true;
       return true;
     }
 
     const { data, error } = await db.rpc("is_platform_admin");
 
-    if (error) {
-      throw new Error("تعذر التحقق من صلاحية حساب المدير: " + error.message);
+    if (!error && data === true) {
+      isAdminPreview = true;
+      return true;
     }
 
-    isAdminPreview = data === true;
-    return isAdminPreview;
+    isAdminPreview = false;
+    return user?.user_metadata?.account_type === "company";
   }
 
   async function initialize() {
