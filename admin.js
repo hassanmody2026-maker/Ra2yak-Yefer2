@@ -9,17 +9,6 @@
 
   const $ = id => document.getElementById(id);
 
-  const sections = {
-    companies: "companiesSection",
-    surveys: "surveysSection",
-    responses: "responsesSection",
-    payments: "paymentsSection",
-    withdrawals: "withdrawalsSection",
-    wallet: "walletSection",
-    users: "usersSection",
-    referrals: "referralsSection"
-  };
-
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
       "&": "&amp;",
@@ -38,12 +27,10 @@
 
   function date(value) {
     if (!value) return "—";
-
     const parsed = new Date(value);
-
-    if (Number.isNaN(parsed.getTime())) return "—";
-
-    return parsed.toLocaleString("ar-EG");
+    return Number.isNaN(parsed.getTime())
+      ? "—"
+      : parsed.toLocaleString("ar-EG");
   }
 
   function statusLabel(value) {
@@ -63,19 +50,21 @@
       rewarded: "تمت المكافأة",
       verified: "موثقة"
     };
-
     return labels[value] || value || "—";
   }
 
-  function showMessage(id, text, type = "info") {
+  function badge(status) {
+    return `<span class="status ${escapeHTML(status)}">${escapeHTML(statusLabel(status))}</span>`;
+  }
+
+  function showMessage(id, message, type = "info") {
     const element = $(id);
     if (!element) return;
 
-    element.textContent = text;
+    element.textContent = message;
     element.className = "message show " + type;
 
     clearTimeout(element._timer);
-
     element._timer = setTimeout(() => {
       element.className = "message";
     }, 7000);
@@ -83,37 +72,32 @@
 
   function showError(error) {
     console.error(error);
+    const message = error?.message || "حدث خطأ غير متوقع.";
 
-    const text = error?.message || "حدث خطأ غير متوقع.";
-
-    if (text.includes("غير مصرح")) {
+    if (message.includes("غير مصرح")) {
       return "هذا الحساب غير مصرح له بتنفيذ العملية.";
     }
 
-    if (text.includes("row-level security")) {
-      return "صلاحيات قاعدة البيانات منعت العملية. راجع سياسات Supabase.";
+    if (message.includes("row-level security")) {
+      return "صلاحيات قاعدة البيانات منعت العملية.";
     }
 
-    if (text.includes("Invalid login credentials")) {
+    if (message.includes("Invalid login credentials")) {
       return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
     }
 
-    return text;
+    return message;
   }
 
-  function setLoading(containerId, text = "جارٍ تحميل البيانات...") {
-    const container = $(containerId);
-    if (container) {
-      container.innerHTML =
-        `<div class="loading">${escapeHTML(text)}</div>`;
+  function setLoading(id, message = "جارٍ تحميل البيانات...") {
+    if ($(id)) {
+      $(id).innerHTML = `<div class="loading">${escapeHTML(message)}</div>`;
     }
   }
 
-  function setEmpty(containerId, text = "لا توجد بيانات لعرضها.") {
-    const container = $(containerId);
-    if (container) {
-      container.innerHTML =
-        `<div class="empty-state">${escapeHTML(text)}</div>`;
+  function setEmpty(id, message = "لا توجد بيانات لعرضها.") {
+    if ($(id)) {
+      $(id).innerHTML = `<div class="empty-state">${escapeHTML(message)}</div>`;
     }
   }
 
@@ -129,8 +113,7 @@
 
   function actionButton(label, action, id, style = "") {
     return `
-      <button
-        type="button"
+      <button type="button"
         class="action-button ${style}"
         data-action="${escapeHTML(action)}"
         data-id="${escapeHTML(id)}">
@@ -139,32 +122,19 @@
     `;
   }
 
-  function badge(status) {
-    return `
-      <span class="status ${escapeHTML(status)}">
-        ${escapeHTML(statusLabel(status))}
-      </span>
-    `;
-  }
-
   async function initialize() {
     if (!window.supabase) {
-      showMessage(
-        "loginMessage",
-        "تعذر تحميل Supabase. أعد تحميل الصفحة.",
-        "error"
-      );
+      showMessage("loginMessage", "تعذر تحميل Supabase.", "error");
       return;
     }
 
-    db = window.supabase.createClient(
-      SUPABASE_URL,
-      SUPABASE_KEY
-    );
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     bindEvents();
 
-    $("currentYear").textContent = new Date().getFullYear();
+    if ($("currentYear")) {
+      $("currentYear").textContent = new Date().getFullYear();
+    }
 
     const { data, error } = await db.auth.getSession();
 
@@ -190,16 +160,13 @@
   }
 
   function bindEvents() {
-    $("loginForm").addEventListener("submit", login);
+    $("loginForm")?.addEventListener("submit", login);
+    $("logoutButton")?.addEventListener("click", logout);
 
-    $("logoutButton").addEventListener("click", logout);
-
-    $("adminTabs").addEventListener("click", event => {
+    $("adminTabs")?.addEventListener("click", event => {
       const button = event.target.closest("[data-section]");
       if (!button) return;
-
       openSection(button.dataset.section);
-
     });
 
     document.querySelectorAll("[data-refresh]").forEach(button => {
@@ -216,7 +183,6 @@
 
     const email = $("adminEmail").value.trim().toLowerCase();
     const password = $("adminPassword").value;
-
     const button = $("loginButton");
 
     button.disabled = true;
@@ -229,7 +195,6 @@
       });
 
       if (error) throw error;
-
       await checkAdmin(data.user);
 
     } catch (error) {
@@ -248,34 +213,25 @@
 
     try {
       const { data, error } = await db.rpc("is_platform_admin");
-
       if (error) throw error;
 
       if (data !== true) {
         await db.auth.signOut();
-
         showLogin();
-
-        showMessage(
-          "loginMessage",
-          "هذا الحساب ليس لديه صلاحية إدارة المنصة.",
-          "error"
-        );
-
+        showMessage("loginMessage", "هذا الحساب ليس لديه صلاحية إدارة المنصة.", "error");
         return;
       }
 
       currentUser = user;
 
-      $("loginScreen").classList.add("hidden");
-      $("adminApp").classList.remove("hidden");
+      $("loginScreen")?.classList.add("hidden");
+      $("adminApp")?.classList.remove("hidden");
 
       await loadDashboard();
       await loadSection("companies");
 
     } catch (error) {
       showLogin();
-
       showMessage(
         "loginMessage",
         "تعذر التحقق من صلاحيات المدير: " + showError(error),
@@ -285,16 +241,13 @@
   }
 
   function showLogin() {
-    $("adminApp").classList.add("hidden");
-    $("loginScreen").classList.remove("hidden");
+    $("adminApp")?.classList.add("hidden");
+    $("loginScreen")?.classList.remove("hidden");
   }
 
   async function logout() {
     const { error } = await db.auth.signOut();
-
-    if (error) {
-      showMessage("globalMessage", error.message, "error");
-    }
+    if (error) showMessage("globalMessage", error.message, "error");
   }
 
   function openSection(sectionId) {
@@ -303,10 +256,7 @@
     });
 
     document.querySelectorAll(".tab").forEach(tab => {
-      tab.classList.toggle(
-        "active",
-        tab.dataset.section === sectionId
-      );
+      tab.classList.toggle("active", tab.dataset.section === sectionId);
     });
   }
 
@@ -327,29 +277,22 @@
     try {
       await loaders[name]();
     } catch (error) {
-      console.error(error);
-
-      showMessage(
-        "globalMessage",
-        "تعذر تحميل البيانات: " + showError(error),
-        "error"
-      );
+      showMessage("globalMessage", "تعذر تحميل البيانات: " + showError(error), "error");
     }
   }
 
   async function countRows(table, filters = []) {
-    let query = db
-      .from(table)
-      .select("*", { count: "exact", head: true });
+    let query = db.from(table).select("*", {
+      count: "exact",
+      head: true
+    });
 
     filters.forEach(([column, value]) => {
       query = query.eq(column, value);
     });
 
     const { count, error } = await query;
-
     if (error) throw error;
-
     return count || 0;
   }
 
@@ -378,19 +321,15 @@
         0
       );
 
-      $("statCompanies").textContent = companies;
-      $("statSurveys").textContent = surveys;
-      $("statResponses").textContent = responses;
-      $("statWithdrawals").textContent = withdrawals;
-      $("statUsers").textContent = users;
-      $("statEarnings").textContent = money(totalEarnings);
+      if ($("statCompanies")) $("statCompanies").textContent = companies;
+      if ($("statSurveys")) $("(" + "statSurveys").textContent = surveys;
+      if ($("statResponses")) $("statResponses").textContent = responses;
+      if ($("statWithdrawals")) $("statWithdrawals").textContent = withdrawals;
+      if ($("statUsers")) $("statUsers").textContent = users;
+      if ($("statEarnings")) $("statEarnings").textContent = money(totalEarnings);
 
     } catch (error) {
-      showMessage(
-        "globalMessage",
-        "تعذر تحميل الإحصائيات: " + showError(error),
-        "error"
-      );
+      showMessage("globalMessage", "تعذر تحميل الإحصائيات: " + showError(error), "error");
     }
   }
 
@@ -414,18 +353,14 @@
         ? actionButton("إلغاء التوثيق", "verifyCompany", company.id, "warning")
         : actionButton("توثيق الشركة", "verifyCompany", company.id, "success");
 
-      return card(
-        company.company_name,
-        `
-          <p>البريد: ${escapeHTML(company.contact_email || "—")}</p>
-          <p>الهاتف: ${escapeHTML(company.contact_phone || "—")}</p>
-          <p>النشاط: ${escapeHTML(company.business_type || "—")}</p>
-          <p>معرف الشركة: ${escapeHTML(company.id)}</p>
-          <p>تاريخ التسجيل: ${date(company.created_at)}</p>
-          ${badge(company.is_verified ? "verified" : "pending")}
-        `,
-        action
-      );
+      return card(company.company_name, `
+        <p>البريد: ${escapeHTML(company.contact_email || "—")}</p>
+        <p>الهاتف: ${escapeHTML(company.contact_phone || "—")}</p>
+        <p>النشاط: ${escapeHTML(company.business_type || "—")}</p>
+        <p>معرف الشركة: ${escapeHTML(company.id)}</p>
+        <p>تاريخ التسجيل: ${date(company.created_at)}</p>
+        ${badge(company.is_verified ? "verified" : "pending")}
+      `, action);
     }).join("");
   }
 
@@ -461,41 +396,31 @@
       const actions = [];
 
       if (["pending", "draft", "paused"].includes(survey.status)) {
-        actions.push(
-          actionButton(
-            "تمويل ومراجعة ثم نشر",
-            "fundSurvey",
-            survey.id,
-            "success"
-          )
-        );
+        actions.push(actionButton(
+          "تمويل ومراجعة ثم نشر",
+          "fundSurvey",
+          survey.id,
+          "success"
+        ));
       }
 
       if (survey.status === "published") {
-        actions.push(
-          actionButton("إيقاف الاستطلاع", "pauseSurvey", survey.id, "warning")
-        );
+        actions.push(actionButton("إيقاف الاستطلاع", "pauseSurvey", survey.id, "warning"));
       }
 
       if (survey.status === "paused") {
-        actions.push(
-          actionButton("إلغاء الإيقاف", "resumeSurvey", survey.id, "success")
-        );
+        actions.push(actionButton("إلغاء الإيقاف", "resumeSurvey", survey.id, "success"));
       }
 
-      return card(
-        survey.title,
-        `
-          <p>الشركة: ${escapeHTML(companyMap[survey.company_id] || "—")}</p>
-          <p>المكافأة للفرد: ${money(survey.reward)}</p>
-          <p>عدد المشاركين المستهدف: ${survey.target_participants}</p>
-          <p>الإجابات المعتمدة: ${survey.completed_participants}</p>
-          <p>الوصف: ${escapeHTML(survey.description || "—")}</p>
-          <p>تاريخ الإنشاء: ${date(survey.created_at)}</p>
-          ${badge(survey.status)}
-        `,
-        actions.join("")
-      );
+      return card(survey.title, `
+        <p>الشركة: ${escapeHTML(companyMap[survey.company_id] || "—")}</p>
+        <p>المكافأة للفرد: ${money(survey.reward)}</p>
+        <p>عدد المشاركين المستهدف: ${survey.target_participants}</p>
+        <p>الإجابات المعتمدة: ${survey.completed_participants}</p>
+        <p>الوصف: ${escapeHTML(survey.description || "—")}</p>
+        <p>تاريخ الإنشاء: ${date(survey.created_at)}</p>
+        ${badge(survey.status)}
+      `, actions.join(""));
     }).join("");
   }
 
@@ -508,11 +433,10 @@
 
     if (error) throw error;
 
-    const minimum = Number(survey.reward) *
-      Number(survey.target_participants);
+    const minimum = Number(survey.reward) * Number(survey.target_participants);
 
     const rewardInput = prompt(
-      "أدخل ميزانية المكافآت بالجنيه.\nالحد الأدنى المطلوب: " + minimum,
+      "أدخل ميزانية المكافآت بالجنيه. الحد الأدنى: " + minimum,
       String(minimum)
     );
 
@@ -525,11 +449,7 @@
       return;
     }
 
-    const feeInput = prompt(
-      "أدخل عمولة المنصة بالجنيه:",
-      "0"
-    );
-
+    const feeInput = prompt("أدخل عمولة المنصة بالجنيه:", "0");
     if (feeInput === null) return;
 
     const platformFee = Number(feeInput);
@@ -539,45 +459,32 @@
       return;
     }
 
-    const paymentMethod = prompt(
-      "اكتب طريقة التحصيل الفعلية، مثل تحويل بنكي أو تحويل يدوي:"
-    );
-
+    const paymentMethod = prompt("اكتب طريقة التحصيل الفعلية:");
     if (!paymentMethod?.trim()) return;
 
-    const reference = prompt(
-      "أدخل رقم التحويل أو مرجع إثبات استلام المبلغ:"
-    );
-
+    const reference = prompt("أدخل رقم التحويل أو مرجع إثبات استلام المبلغ:");
     if (!reference?.trim()) return;
 
     const total = rewardBudget + platformFee;
 
     if (!confirm(
       "تأكيد أنك استلمت بالفعل مبلغ " + money(total) +
-      " من الشركة، وتريد تمويل الاستطلاع ونشره؟"
+      " من الشركة وتريد تمويل الاستطلاع ونشره؟"
     )) return;
 
-    const { data, error: rpcError } = await db.rpc(
-      "admin_fund_and_publish_survey",
-      {
-        p_survey_id: id,
-        p_payment_method: paymentMethod.trim(),
-        p_transaction_reference: reference.trim(),
-        p_reward_budget: rewardBudget,
-        p_platform_fee: platformFee
-      }
-    );
+    const { error: rpcError } = await db.rpc("admin_fund_and_publish_survey", {
+      p_survey_id: id,
+      p_payment_method: paymentMethod.trim(),
+      p_transaction_reference: reference.trim(),
+      p_reward_budget: rewardBudget,
+      p_platform_fee: platformFee
+    });
 
     if (rpcError) throw rpcError;
 
     alert("تم التمويل والنشر بنجاح.");
 
-    await Promise.all([
-      loadSurveys(),
-      loadDashboard(),
-      loadPayments()
-    ]);
+    await Promise.all([loadSurveys(), loadDashboard(), loadPayments()]);
   }
 
   async function loadResponses() {
@@ -617,79 +524,55 @@
     $("responsesList").innerHTML = data.map(response => {
       const survey = surveys[response.survey_id] || {};
       const user = users[response.user_id] || {};
+      const answers = escapeHTML(JSON.stringify(response.answers, null, 2));
 
-      const answers = escapeHTML(
-        JSON.stringify(response.answers, null, 2)
-      );
+      const actions = response.status === "pending" ? `
+        ${actionButton("قبول وصرف المكافأة", "approveResponse", response.id, "success")}
+        ${actionButton("رفض الإجابة", "rejectResponse", response.id, "danger")}
+      ` : "";
 
-      const actions = response.status === "pending"
-        ? `
-          ${actionButton("قبول وصرف المكافأة", "approveResponse", response.id, "success")}
-          ${actionButton("رفض الإجابة", "rejectResponse", response.id, "danger")}
-        `
-        : "";
-
-      return card(
-        survey.title || "استطلاع",
-        `
-          <p>المشارك: ${escapeHTML(user.full_name || "مستخدم")}</p>
-          <p>الهاتف: ${escapeHTML(user.phone || "—")}</p>
-          <p>المكافأة: ${money(survey.reward)}</p>
-          <p>تاريخ الإرسال: ${date(response.submitted_at)}</p>
-          <p>الإجابات:</p>
-          <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f5f9;padding:10px;border-radius:8px;font-size:12px;direction:ltr;text-align:left">${answers}</pre>
-          ${badge(response.status)}
-        `,
-        actions
-      );
+      return card(survey.title || "استطلاع", `
+        <p>المشارك: ${escapeHTML(user.full_name || "مستخدم")}</p>
+        <p>الهاتف: ${escapeHTML(user.phone || "—")}</p>
+        <p>المكافأة: ${money(survey.reward)}</p>
+        <p>تاريخ الإرسال: ${date(response.submitted_at)}</p>
+        <p>الإجابات:</p>
+        <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f5f9;padding:10px;border-radius:8px;font-size:12px;direction:ltr;text-align:left">${answers}</pre>
+        ${badge(response.status)}
+      `, actions);
     }).join("");
   }
 
   async function reviewResponse(id, decision) {
-    const text = decision === "approved"
+    const message = decision === "approved"
       ? "قبول الإجابة وصرف المكافأة إلى محفظة المستخدم؟"
       : "رفض الإجابة؟ لن تُصرف مكافأة.";
 
-    if (!confirm(text)) return;
+    if (!confirm(message)) return;
 
-    const { data, error } = await db.rpc(
-      "admin_review_survey_response",
-      {
-        p_response_id: id,
-        p_decision: decision
-      }
-    );
+    const { data, error } = await db.rpc("admin_review_survey_response", {
+      p_response_id: id,
+      p_decision: decision
+    });
 
     if (error) throw error;
 
-    alert(
-      decision === "approved"
-        ? "تم اعتماد الإجابة وإضافة المكافأة: " + money(data.reward)
-        : "تم رفض الإجابة."
+    alert(decision === "approved"
+      ? "تم اعتماد الإجابة وإضافة المكافأة: " + money(data.reward)
+      : "تم رفض الإجابة."
     );
 
-    await Promise.all([
-      loadResponses(),
-      loadDashboard(),
-      loadWallet()
-    ]);
+    await Promise.all([loadResponses(), loadDashboard(), loadWallet()]);
   }
 
   async function loadPayments() {
     setLoading("paymentsList");
 
-    const [paymentsResult, budgetsResult, earningsResult] =
-      await Promise.all([
-        db.from("company_payments")
-          .select("*")
-          .order("created_at", { ascending: false }),
-        db.from("survey_budgets")
-          .select("*")
-          .order("created_at", { ascending: false }),
-        db.from("platform_earnings")
-          .select("*")
-          .order("created_at", { ascending: false })
-      ]);
+    const [paymentsResult, budgetsResult, earningsResult] = await Promise.all([
+      db.from("company_payments").select("*").order("created_at", { ascending: false }),
+      db.from("survey_budgets").select("*").order("created_at", { ascending: false }),
+      db.from("platform_earnings").select("*").order("created_at", { ascending: false })
+    ]);
 
     if (paymentsResult.error) throw paymentsResult.error;
     if (budgetsResult.error) throw budgetsResult.error;
@@ -705,7 +588,6 @@
     }
 
     const companyIds = [...new Set(payments.map(item => item.company_id))];
-
     let companyMap = {};
 
     if (companyIds.length) {
@@ -720,38 +602,29 @@
       );
     }
 
-    const paymentCards = payments.map(payment => card(
-      "تحصيل " + money(payment.amount),
-      `
-        <p>الشركة: ${escapeHTML(companyMap[payment.company_id] || "—")}</p>
-        <p>طريقة التحصيل: ${escapeHTML(payment.payment_method)}</p>
-        <p>مرجع العملية: ${escapeHTML(payment.transaction_reference || "—")}</p>
-        <p>تاريخ التحصيل: ${date(payment.confirmed_at || payment.created_at)}</p>
-        ${badge(payment.status)}
-      `
-    ));
+    const paymentCards = payments.map(payment => card("تحصيل " + money(payment.amount), `
+      <p>الشركة: ${escapeHTML(companyMap[payment.company_id] || "—")}</p>
+      <p>طريقة التحصيل: ${escapeHTML(payment.payment_method)}</p>
+      <p>مرجع العملية: ${escapeHTML(payment.transaction_reference || "—")}</p>
+      <p>تاريخ التحصيل: ${date(payment.confirmed_at || payment.created_at)}</p>
+      ${badge(payment.status)}
+    `));
 
-    const budgetCards = budgets.map(budget => card(
-      "ميزانية استطلاع",
-      `
-        <p>معرف الاستطلاع: ${escapeHTML(budget.survey_id)}</p>
-        <p>ميزانية المكافآت: ${money(budget.reward_budget)}</p>
-        <p>عمولة المنصة: ${money(budget.platform_fee)}</p>
-        <p>إجمالي الميزانية: ${money(budget.total_budget)}</p>
-        <p>المصروف: ${money(budget.spent_amount)}</p>
-        <p>المتبقي: ${money(Number(budget.reward_budget) - Number(budget.spent_amount))}</p>
-        ${badge(budget.status)}
-      `
-    ));
+    const budgetCards = budgets.map(budget => card("ميزانية استطلاع", `
+      <p>معرف الاستطلاع: ${escapeHTML(budget.survey_id)}</p>
+      <p>ميزانية المكافآت: ${money(budget.reward_budget)}</p>
+      <p>عمولة المنصة: ${money(budget.platform_fee)}</p>
+      <p>إجمالي الميزانية: ${money(budget.total_budget)}</p>
+      <p>المصروف: ${money(budget.spent_amount)}</p>
+      <p>المتبقي: ${money(Number(budget.reward_budget) - Number(budget.spent_amount))}</p>
+      ${badge(budget.status)}
+    `));
 
-    const earningCards = earnings.map(item => card(
-      "ربح المنصة: " + money(item.amount),
-      `
-        <p>الوصف: ${escapeHTML(item.description || "—")}</p>
-        <p>معرف الاستطلاع: ${escapeHTML(item.survey_id || "—")}</p>
-        <p>تاريخ التسجيل: ${date(item.created_at)}</p>
-      `
-    ));
+    const earningCards = earnings.map(item => card("ربح المنصة: " + money(item.amount), `
+      <p>الوصف: ${escapeHTML(item.description || "—")}</p>
+      <p>معرف الاستطلاع: ${escapeHTML(item.survey_id || "—")}</p>
+      <p>تاريخ التسجيل: ${date(item.created_at)}</p>
+    `));
 
     $("paymentsList").innerHTML = `
       <h3>عمليات التحصيل</h3>
@@ -792,7 +665,6 @@
 
     $("withdrawalsList").innerHTML = data.map(item => {
       const user = users[item.user_id] || {};
-
       let actions = "";
 
       if (item.status === "pending") {
@@ -811,22 +683,23 @@
         );
       }
 
-      return card(
-        "طلب سحب " + money(item.amount),
-        `
-          <p>المستخدم: ${escapeHTML(user.full_name || "—")}</p>
-          <p>رقم الهاتف المسجل: ${escapeHTML(user.phone || "—")}</p>
-          <p>طريقة السحب: ${escapeHTML(item.payment_method)}</p>
-          <p>رقم المحفظة: ${escapeHTML(item.wallet_number)}</p>
-          <p>تاريخ الطلب: ${date(item.created_at)}</p>
-          <p>ملاحظة الإدارة: ${escapeHTML(item.admin_note || "—")}</p>
-          ${badge(item.status)}
-        `,
-        actions
-      );
+      return card("طلب سحب " + money(item.amount), `
+        <p>المستخدم: ${escapeHTML(user.full_name || "—")}</p>
+        <p>رقم الهاتف المسجل: ${escapeHTML(user.phone || "—")}</p>
+        <p>طريقة السحب: ${escapeHTML(item.payment_method)}</p>
+        <p>رقم المحفظة: ${escapeHTML(item.wallet_number)}</p>
+        <p>تاريخ الطلب: ${date(item.created_at)}</p>
+        <p>ملاحظة الإدارة: ${escapeHTML(item.admin_note || "—")}</p>
+        ${badge(item.status)}
+      `, actions);
     }).join("");
   }
 
+  /*
+   * تأكيد الدفع:
+   * لا نحدّث الحالة مباشرة.
+   * نستدعي RPC آمنة تخصم الرصيد وتحدّث حالة الطلب في معاملة واحدة.
+   */
   async function updateWithdrawal(id, status) {
     let note = "";
 
@@ -839,44 +712,50 @@
       }
     }
 
-    if (status === "paid") {
-      const confirmed = confirm(
-        "هل نفذت التحويل بالفعل إلى محفظة المستخدم؟"
-      );
-
-      if (!confirmed) return;
-
-      note = "تم تأكيد تنفيذ الدفع يدويًا بواسطة الإدارة.";
-    }
-
     if (status === "approved") {
       if (!confirm("هل توافق مبدئيًا على طلب السحب؟")) return;
-
       note = "تمت الموافقة المبدئية. لم يتم الدفع بعد.";
     }
 
-    const { error } = await db
-      .from("withdrawal_requests")
-      .update({
-        status,
-        admin_note: note,
-        processed_at: status === "paid" || status === "rejected"
-          ? new Date().toISOString()
-          : null
-      })
-      .eq("id", id);
+    if (status === "paid") {
+      if (!confirm("هل نفذت التحويل بالفعل إلى محفظة المستخدم؟")) return;
 
-    if (error) throw error;
+      const { error } = await db.rpc("admin_mark_withdrawal_paid", {
+        p_request_id: id
+      });
 
-    showMessage(
-      "globalMessage",
-      "تم تحديث حالة طلب السحب.",
-      "success"
-    );
+      if (error) throw error;
+
+      note = "تم تأكيد تنفيذ الدفع يدويًا بواسطة الإدارة.";
+
+      const { error: noteError } = await db
+        .from("withdrawal_requests")
+        .update({ admin_note: note })
+        .eq("id", id);
+
+      if (noteError) throw noteError;
+
+    } else {
+      const { error } = await db
+        .from("withdrawal_requests")
+        .update({
+          status,
+          admin_note: note,
+          processed_at: status === "rejected"
+            ? new Date().toISOString()
+            : null
+        })
+        .eq("id", id);
+
+      if (error) throw error;
+    }
+
+    showMessage("globalMessage", "تم تحديث حالة طلب السحب.", "success");
 
     await Promise.all([
       loadWithdrawals(),
-      loadDashboard()
+      loadDashboard(),
+      loadWallet()
     ]);
   }
 
@@ -910,17 +789,14 @@
     $("walletList").innerHTML = data.map(item => {
       const user = users[item.user_id] || {};
 
-      return card(
-        money(item.amount),
-        `
-          <p>المستخدم: ${escapeHTML(user.full_name || "—")}</p>
-          <p>الهاتف: ${escapeHTML(user.phone || "—")}</p>
-          <p>نوع الحركة: ${escapeHTML(item.transaction_type)}</p>
-          <p>الوصف: ${escapeHTML(item.description || "—")}</p>
-          <p>مرجع الحركة: ${escapeHTML(item.reference_id || "—")}</p>
-          <p>التاريخ: ${date(item.created_at)}</p>
-        `
-      );
+      return card(money(item.amount), `
+        <p>المستخدم: ${escapeHTML(user.full_name || "—")}</p>
+        <p>الهاتف: ${escapeHTML(user.phone || "—")}</p>
+        <p>نوع الحركة: ${escapeHTML(item.transaction_type)}</p>
+        <p>الوصف: ${escapeHTML(item.description || "—")}</p>
+        <p>مرجع الحركة: ${escapeHTML(item.reference_id || "—")}</p>
+        <p>التاريخ: ${date(item.created_at)}</p>
+      `);
     }).join("");
   }
 
@@ -983,21 +859,74 @@
       (result.data || []).map(item => [item.id, item.full_name])
     );
 
-    $("referralsList").innerHTML = data.map(item => card(
-      "إحالة",
-      `
-        <p>صاحب الدعوة: ${escapeHTML(users[item.inviter_id] || "—")}</p>
-        <p>المستخدم المدعو: ${escapeHTML(users[item.invited_id] || "—")}</p>
-        <p>كود الدعوة: ${escapeHTML(item.referral_code)}</p>
-        <p>التاريخ: ${date(item.created_at)}</p>
-        ${badge(item.status)}
-      `
-    )).join("");
+    $("referralsList").innerHTML = data.map(item => card("إحالة", `
+      <p>صاحب الدعوة: ${escapeHTML(users[item.inviter_id] || "—")}</p>
+      <p>المستخدم المدعو: ${escapeHTML(users[item.invited_id] || "—")}</p>
+      <p>كود الدعوة: ${escapeHTML(item.referral_code)}</p>
+      <p>التاريخ: ${date(item.created_at)}</p>
+      ${badge(item.status)}
+    `)).join("");
+  }
+
+  async function toggleCompany(id) {
+    const { data, error } = await db
+      .from("companies")
+      .select("is_verified")
+      .eq("id", id)
+      .single();
+
+    if (error) throw error;
+
+    const { error: updateError } = await db
+      .from("companies")
+      .update({ is_verified: !data.is_verified })
+      .eq("id", id);
+
+    if (updateError) throw updateError;
+
+    await loadCompanies();
+
+    showMessage(
+      "globalMessage",
+      data.is_verified ? "تم إلغاء توثيق الشركة." : "تم توثيق الشركة.",
+      "success"
+    );
+  }
+
+  async function updateSurveyStatus(id, status) {
+    if (status === "published") {
+      const { data, error } = await db
+        .from("survey_budgets")
+        .select("id")
+        .eq("survey_id", id)
+        .eq("status", "funded");
+
+      if (error) throw error;
+
+      if (!data?.length) {
+        alert("لا يمكن إعادة نشر الاستطلاع دون ميزانية ممولة.");
+        return;
+      }
+
+      if (!confirm("إعادة نشر الاستطلاع الممول؟")) return;
+
+    } else if (!confirm("إيقاف الاستطلاع مؤقتًا؟")) {
+      return;
+    }
+
+    const { error } = await db
+      .from("surveys")
+      .update({ status })
+      .eq("id", id);
+
+    if (error) throw error;
+
+    await loadSurveys();
+    showMessage("globalMessage", "تم تحديث حالة الاستطلاع.", "success");
   }
 
   async function handleAction(event) {
     const button = event.target.closest("[data-action]");
-
     if (!button) return;
 
     const action = button.dataset.action;
@@ -1045,78 +974,10 @@
       }
 
     } catch (error) {
-      showMessage(
-        "globalMessage",
-        showError(error),
-        "error"
-      );
+      showMessage("globalMessage", showError(error), "error");
     } finally {
       button.disabled = false;
     }
-  }
-
-  async function toggleCompany(id) {
-    const { data, error } = await db
-      .from("companies")
-      .select("is_verified")
-      .eq("id", id)
-      .single();
-
-    if (error) throw error;
-
-    const next = !data.is_verified;
-
-    const { error: updateError } = await db
-      .from("companies")
-      .update({ is_verified: next })
-      .eq("id", id);
-
-    if (updateError) throw updateError;
-
-    await loadCompanies();
-
-    showMessage(
-      "globalMessage",
-      next ? "تم توثيق الشركة." : "تم إلغاء توثيق الشركة.",
-      "success"
-    );
-  }
-
-  async function updateSurveyStatus(id, status) {
-    if (status === "published") {
-      const { data: budgets, error } = await db
-        .from("survey_budgets")
-        .select("id, status, reward_budget, spent_amount")
-        .eq("survey_id", id)
-        .eq("status", "funded");
-
-      if (error) throw error;
-
-      if (!budgets?.length) {
-        alert("لا يمكن إعادة نشر الاستطلاع دون ميزانية ممولة.");
-        return;
-      }
-
-      if (!confirm("إعادة نشر الاستطلاع الممول؟")) return;
-
-    } else {
-      if (!confirm("إيقاف الاستطلاع مؤقتًا؟")) return;
-    }
-
-    const { error } = await db
-      .from("surveys")
-      .update({ status })
-      .eq("id", id);
-
-    if (error) throw error;
-
-    await loadSurveys();
-
-    showMessage(
-      "globalMessage",
-      "تم تحديث حالة الاستطلاع.",
-      "success"
-    );
   }
 
   document.addEventListener("DOMContentLoaded", initialize);
