@@ -1,3 +1,5 @@
+"use strict";
+
 const SUPABASE_URL = "https://igfbzkuvfeqjrmnyocoe.supabase.co";
 const SUPABASE_KEY = "sb_publishable_DVsAAvZ5DQsjMJfTfI3WdQ_zWH8d5c5";
 
@@ -7,17 +9,33 @@ let currentUser = null;
 let currentSurvey = null;
 let userResponses = [];
 let walletTransactions = [];
+let availableBalance = 0;
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#039;"
   })[char]);
+}
+
+function formatMoney(value) {
+  return Number(value || 0).toLocaleString("ar-EG", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }) + " جنيه";
+}
+
+function formatDate(value) {
+  if (!value) return "غير محدد";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "غير محدد"
+    : date.toLocaleString("ar-EG");
 }
 
 function showMessage(id, message, type = "success") {
@@ -31,76 +49,50 @@ function showMessage(id, message, type = "success") {
 
 function hideMessage(id) {
   const element = $(id);
-  if (element) element.classList.add("hidden");
+  if (element) {
+    element.textContent = "";
+    element.classList.add("hidden");
+  }
 }
 
-function formatMoney(value) {
-  return Number(value || 0).toLocaleString("ar-EG", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }) + " جنيه";
-}
-
-function formatDate(value) {
-  if (!value) return "غير محدد";
-
-  return new Date(value).toLocaleDateString("ar-EG");
-}
+/* التنقل */
 
 function showSection(sectionId) {
-  const sectionIds = [
-    "surveysSection",
-    "answerSection",
-    "profileSection",
-    "walletSection",
-    "withdrawSection"
-  ];
-
-  sectionIds.forEach((id) => {
-    const section = $(id);
-    if (section) {
-      section.classList.toggle("hidden", id !== sectionId);
-    }
+  document.querySelectorAll(".content-section").forEach(section => {
+    section.classList.toggle("active", section.id === sectionId);
   });
 
-  document.querySelectorAll(".dashboard-nav button").forEach((button) => {
-    const target = button.dataset.target || button.dataset.section;
-    button.classList.toggle("active", target === sectionId);
+  document.querySelectorAll(".dashboard-nav button").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.section === sectionId ||
+      button.dataset.target === sectionId
+    );
   });
 }
 
 function setupNavigation() {
-  const buttons = document.querySelectorAll(".dashboard-nav button");
-
-  const fallbackSections = [
-    "surveysSection",
-    "profileSection",
-    "walletSection",
-    "withdrawSection"
-  ];
-
-  buttons.forEach((button, index) => {
+  document.querySelectorAll(".dashboard-nav button").forEach(button => {
     button.addEventListener("click", () => {
-      const sectionId =
-        button.dataset.target ||
-        button.dataset.section ||
-        fallbackSections[index];
-
-      if (sectionId && $(sectionId)) {
-        showSection(sectionId);
-      }
+      const target = button.dataset.section || button.dataset.target;
+      if (target && $(target)) showSection(target);
     });
+  });
+
+  $("backToSurveys")?.addEventListener("click", () => {
+    showSection("surveysSection");
   });
 
   showSection("surveysSection");
 }
+
+/* التشغيل */
 
 async function initializeDashboard() {
   const loading = $("loadingScreen");
 
   try {
     const { data, error } = await db.auth.getSession();
-
     if (error) throw error;
 
     currentUser = data.session?.user;
@@ -110,22 +102,27 @@ async function initializeDashboard() {
       return;
     }
 
+    await loadProfile();
+
     await Promise.all([
-      loadProfile(),
       loadResponses(),
-      loadWallet()
+      loadWallet(),
+      loadWithdrawals()
     ]);
 
     await loadSurveys();
+
     setupNavigation();
     setupForms();
 
+    const app = $("dashboardApp");
+    if (app) app.hidden = false;
+
     if (loading) loading.classList.add("hidden");
 
-    const welcomeName = $("welcomeName");
-    if (welcomeName) {
-      welcomeName.textContent =
-        currentUser.user_metadata?.full_name || "صديقنا العزيز";
+    if ($("userName")) {
+      $("userName").textContent =
+        currentUser.user_metadata?.full_name || "مستخدمنا العزيز";
     }
 
   } catch (error) {
@@ -133,7 +130,7 @@ async function initializeDashboard() {
 
     if (loading) {
       loading.textContent =
-        "حدث خطأ أثناء تحميل الحساب. حدّث الصفحة وحاول مرة أخرى.";
+        "حدث خطأ أثناء تحميل الحساب: " + (error.message || "");
     }
   }
 }
@@ -148,7 +145,6 @@ async function loadProfile() {
     .maybeSingle();
 
   if (error) throw error;
-
   if (!data) return;
 
   if ($("profileName")) $("profileName").value = data.full_name || "";
@@ -159,6 +155,10 @@ async function loadProfile() {
   if ($("profileGender")) $("profileGender").value = data.gender || "";
   if ($("profileBirthYear")) {
     $("profileBirthYear").value = data.birth_year || "";
+  }
+
+  if ($("userName") && data.full_name) {
+    $("userName").textContent = data.full_name;
   }
 }
 
@@ -175,7 +175,7 @@ async function saveProfile(event) {
     : null;
 
   if (!full_name) {
-    showMessage("profileMessage", "اكتب اسمك أولاً.", "error");
+    showMessage("profileMessage", "اكتب اسمك بالكامل.", "error");
     return;
   }
 
@@ -191,9 +191,11 @@ async function saveProfile(event) {
     .eq("id", currentUser.id);
 
   if (error) {
-    showMessage("profileMessage", "تعذر حفظ البيانات: " + error.message, "error");
+    showMessage("profileMessage", error.message, "error");
     return;
   }
+
+  if ($("userName")) $("userName").textContent = full_name;
 
   showMessage("profileMessage", "تم حفظ بياناتك بنجاح.");
 }
@@ -220,38 +222,37 @@ async function loadSurveys() {
 
   const now = new Date();
 
-  const available = (data || []).filter((survey) => {
-    const completed = Number(survey.completed_participants || 0);
-    const target = Number(survey.target_participants || 0);
+  const available = (data || []).filter(survey => {
+    if (
+      Number(survey.target_participants) > 0 &&
+      Number(survey.completed_participants) >= Number(survey.target_participants)
+    ) return false;
 
-    if (target > 0 && completed >= target) return false;
     if (survey.starts_at && new Date(survey.starts_at) > now) return false;
     if (survey.ends_at && new Date(survey.ends_at) < now) return false;
 
     return true;
   });
 
-  const answeredIds = new Set(
-    userResponses.map((response) => response.survey_id)
+  const answered = new Set(
+    userResponses.map(response => response.survey_id)
   );
 
-  const unanswered = available.filter(
-    (survey) => !answeredIds.has(survey.id)
-  );
+  const unanswered = available.filter(survey => !answered.has(survey.id));
 
   if (!unanswered.length) {
     list.innerHTML = `
       <div class="empty-state">
-        لا توجد استطلاعات متاحة لك حاليًا.<br>
-        تابع المنصة باستمرار لمعرفة الاستطلاعات الجديدة.
+        لا توجد استطلاعات متاحة لك حاليًا.
+        تابع المنصة لمعرفة الاستطلاعات الجديدة.
       </div>`;
     return;
   }
 
-  list.innerHTML = unanswered.map((survey) => `
+  list.innerHTML = unanswered.map(survey => `
     <div class="survey-card">
       <h3>${escapeHTML(survey.title)}</h3>
-      <p>${escapeHTML(survey.description || "شاركنا رأيك وساهم في تطوير المنتجات والخدمات.")}</p>
+      <p>${escapeHTML(survey.description || "شاركنا رأيك وساهم في تطوير الخدمات.")}</p>
       <p><strong>المكافأة:</strong> ${formatMoney(survey.reward)}</p>
       <p><strong>المشاركون:</strong>
         ${Number(survey.completed_participants || 0)}
@@ -263,7 +264,7 @@ async function loadSurveys() {
     </div>
   `).join("");
 
-  list.querySelectorAll("[data-survey-id]").forEach((button) => {
+  list.querySelectorAll("[data-survey-id]").forEach(button => {
     button.addEventListener("click", () => {
       openSurvey(button.dataset.surveyId);
     });
@@ -283,11 +284,7 @@ async function openSurvey(surveyId) {
     return;
   }
 
-  const alreadyAnswered = userResponses.some(
-    (response) => response.survey_id === surveyId
-  );
-
-  if (alreadyAnswered) {
+  if (userResponses.some(response => response.survey_id === surveyId)) {
     alert("سبق لك المشاركة في هذا الاستطلاع.");
     return;
   }
@@ -303,8 +300,8 @@ async function openSurvey(surveyId) {
     return;
   }
 
-  if (!questions || !questions.length) {
-    alert("لا توجد أسئلة في هذا الاستطلاع حتى الآن.");
+  if (!questions?.length) {
+    alert("لا توجد أسئلة في هذا الاستطلاع.");
     return;
   }
 
@@ -315,7 +312,6 @@ async function openSurvey(surveyId) {
   $("answerSurveyReward").textContent = formatMoney(survey.reward);
 
   renderQuestions(questions);
-
   hideMessage("answerMessage");
   showSection("answerSection");
 }
@@ -328,7 +324,7 @@ function normalizeOptions(options) {
       const parsed = JSON.parse(options);
       return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return options.split(",").map((item) => item.trim()).filter(Boolean);
+      return options.split(",").map(item => item.trim()).filter(Boolean);
     }
   }
 
@@ -340,7 +336,7 @@ function renderQuestions(questions) {
   if (!container) return;
 
   container.innerHTML = questions.map((question, index) => {
-    const id = `question_${index}`;
+    const name = `question_${index}`;
     const title = escapeHTML(question.question_text);
     const required = question.is_required
       ? '<span style="color:#d84c61">*</span>'
@@ -350,11 +346,9 @@ function renderQuestions(questions) {
 
     if (question.question_type === "text") {
       input = `
-        <textarea
-          name="${id}"
+        <textarea name="${name}"
           ${question.is_required ? "required" : ""}
-          placeholder="اكتب إجابتك هنا"
-        ></textarea>`;
+          placeholder="اكتب إجابتك هنا"></textarea>`;
     }
 
     else if (
@@ -366,16 +360,10 @@ function renderQuestions(questions) {
         ? "radio"
         : "checkbox";
 
-      input = options.map((option, optionIndex) => `
+      input = options.map(option => `
         <label>
-          <input
-            type="${type}"
-            name="${id}"
-            value="${escapeHTML(option)}"
-            ${type === "radio" && question.is_required && optionIndex === 0
-              ? "required"
-              : ""}
-          >
+          <input type="${type}" name="${name}"
+            value="${escapeHTML(option)}">
           ${escapeHTML(option)}
         </label>
       `).join("");
@@ -383,28 +371,29 @@ function renderQuestions(questions) {
 
     else if (question.question_type === "rating") {
       input = `
-        <select name="${id}" ${question.is_required ? "required" : ""}>
+        <select name="${name}" ${question.is_required ? "required" : ""}>
           <option value="">اختر التقييم</option>
-          ${[1, 2, 3, 4, 5].map((number) => `
-            <option value="${number}">${number} من 5</option>
-          `).join("")}
+          ${[1, 2, 3, 4, 5].map(number =>
+            `<option value="${number}">${number} من 5</option>`
+          ).join("")}
         </select>`;
     }
 
     else if (question.question_type === "yes_no") {
       input = `
-        <label><input type="radio" name="${id}" value="نعم" required> نعم</label>
-        <label><input type="radio" name="${id}" value="لا" required> لا</label>`;
+        <label><input type="radio" name="${name}" value="نعم"> نعم</label>
+        <label><input type="radio" name="${name}" value="لا"> لا</label>`;
     }
 
     return `
-      <div class="question-item" data-question-id="${escapeHTML(question.id)}"
-           data-question-type="${escapeHTML(question.question_type)}"
-           data-required="${question.is_required ? "true" : "false"}">
+      <div class="question-item"
+        data-question-id="${escapeHTML(question.id)}"
+        data-question-type="${escapeHTML(question.question_type)}"
+        data-question-name="${name}"
+        data-required="${question.is_required ? "true" : "false"}">
         <h3>${index + 1}. ${title} ${required}</h3>
         ${input}
-      </div>
-    `;
+      </div>`;
   }).join("");
 }
 
@@ -414,21 +403,25 @@ async function submitSurvey(event) {
 
   if (!currentSurvey) return;
 
-  const questions = $("questionsContainer")?.querySelectorAll(".question-item");
+  const questions = Array.from(
+    $("questionsContainer").querySelectorAll(".question-item")
+  );
+
   const answers = {};
 
-  for (const question of questions || []) {
+  for (const question of questions) {
     const questionId = question.dataset.questionId;
     const type = question.dataset.questionType;
+    const name = question.dataset.questionName;
     const required = question.dataset.required === "true";
-    const inputs = question.querySelectorAll(`[name="question_${Array.from(questions).indexOf(question)}"]`);
+    const inputs = question.querySelectorAll(`[name="${name}"]`);
 
     let value = null;
 
     if (type === "multiple_choice") {
       value = Array.from(inputs)
-        .filter((input) => input.checked)
-        .map((input) => input.value);
+        .filter(input => input.checked)
+        .map(input => input.value);
     } else if (type === "single_choice" || type === "yes_no") {
       value = question.querySelector("input:checked")?.value || null;
     } else {
@@ -439,7 +432,7 @@ async function submitSurvey(event) {
       (Array.isArray(value) && value.length === 0);
 
     if (required && empty) {
-      showMessage("answerMessage", "من فضلك أجب عن كل الأسئلة المطلوبة.", "error");
+      showMessage("answerMessage", "أجب عن كل الأسئلة المطلوبة.", "error");
       question.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -447,21 +440,21 @@ async function submitSurvey(event) {
     answers[questionId] = value;
   }
 
-  const { error } = await db
-    .from("survey_responses")
-    .insert({
-      survey_id: currentSurvey.id,
-      user_id: currentUser.id,
-      answers,
-      status: "pending"
-    });
+  const { error } = await db.from("survey_responses").insert({
+    survey_id: currentSurvey.id,
+    user_id: currentUser.id,
+    answers,
+    status: "pending"
+  });
 
   if (error) {
-    if (error.code === "23505") {
-      showMessage("answerMessage", "سبق لك إرسال إجابة لهذا الاستطلاع.", "error");
-    } else {
-      showMessage("answerMessage", "تعذر إرسال الإجابات: " + error.message, "error");
-    }
+    showMessage(
+      "answerMessage",
+      error.code === "23505"
+        ? "سبق لك إرسال إجابة لهذا الاستطلاع."
+        : "تعذر إرسال الإجابات: " + error.message,
+      "error"
+    );
     return;
   }
 
@@ -477,7 +470,7 @@ async function submitSurvey(event) {
   setTimeout(() => showSection("surveysSection"), 1800);
 }
 
-/* سجل المشاركات */
+/* المشاركات */
 
 async function loadResponses() {
   const { data, error } = await db
@@ -489,18 +482,12 @@ async function loadResponses() {
 
   userResponses = data || [];
 
-  const count = $("responsesCount");
-  if (count) count.textContent = userResponses.length;
-
-  const rewards = userResponses.filter(
-    (response) => response.status === "approved"
-  ).length;
-
-  const rewardsCount = $("rewardsCount");
-  if (rewardsCount) rewardsCount.textContent = rewards;
+  if ($("responsesCount")) {
+    $("responsesCount").textContent = userResponses.length;
+  }
 }
 
-/* المحفظة */
+/* المحفظة والرصيد المتاح */
 
 async function loadWallet() {
   const { data, error } = await db
@@ -513,26 +500,41 @@ async function loadWallet() {
 
   walletTransactions = data || [];
 
-  const balance = walletTransactions.reduce(
+  const ledgerBalance = walletTransactions.reduce(
     (total, transaction) => total + Number(transaction.amount || 0),
     0
   );
 
+  const { data: withdrawals, error: withdrawalError } = await db
+    .from("withdrawal_requests")
+    .select("amount, status")
+    .eq("user_id", currentUser.id)
+    .in("status", ["pending", "approved"]);
+
+  if (withdrawalError) throw withdrawalError;
+
+  const reserved = (withdrawals || []).reduce(
+    (total, item) => total + Number(item.amount || 0),
+    0
+  );
+
+  availableBalance = Math.max(0, ledgerBalance - reserved);
+
   if ($("walletBalance")) {
-    $("walletBalance").textContent = formatMoney(balance);
+    $("walletBalance").textContent = formatMoney(availableBalance);
   }
 
   if ($("walletPageBalance")) {
-    $("walletPageBalance").textContent = formatMoney(balance);
+    $("walletPageBalance").textContent = formatMoney(availableBalance);
   }
 
-  const list = $("transactionsList") || $("transactionsList");
+  const list = $("transactionsList");
 
   if (list) {
     if (!walletTransactions.length) {
       list.innerHTML = '<div class="empty-state">لا توجد معاملات في محفظتك حتى الآن.</div>';
     } else {
-      list.innerHTML = walletTransactions.map((transaction) => {
+      list.innerHTML = walletTransactions.map(transaction => {
         const amount = Number(transaction.amount || 0);
         const positive = amount >= 0;
 
@@ -545,23 +547,21 @@ async function loadWallet() {
             <span class="${positive ? "amount-positive" : "amount-negative"}">
               ${positive ? "+" : ""}${formatMoney(amount)}
             </span>
-          </div>
-        `;
+          </div>`;
       }).join("");
     }
   }
 
-  const rewardsCount = $("rewardsCount");
-  if (rewardsCount) {
-    rewardsCount.textContent = walletTransactions.filter(
-      (transaction) =>
+  if ($("rewardsCount")) {
+    $("rewardsCount").textContent = walletTransactions.filter(
+      transaction =>
         transaction.transaction_type === "survey_reward" ||
         transaction.transaction_type === "referral_reward"
     ).length;
   }
 }
 
-/* طلبات السحب */
+/* السحب */
 
 async function loadWithdrawals() {
   const list = $("withdrawalsList");
@@ -575,22 +575,23 @@ async function loadWithdrawals() {
 
   if (error) {
     list.innerHTML = '<div class="empty-state">تعذر تحميل طلبات السحب.</div>';
+    console.error(error);
     return;
   }
 
-  if (!data || !data.length) {
+  if (!data?.length) {
     list.innerHTML = '<div class="empty-state">لا توجد طلبات سحب حتى الآن.</div>';
     return;
   }
 
   const statuses = {
     pending: "قيد المراجعة",
-    approved: "تمت الموافقة",
+    approved: "تمت الموافقة المبدئية",
     rejected: "مرفوض",
     paid: "تم الدفع"
   };
 
-  list.innerHTML = data.map((item) => `
+  list.innerHTML = data.map(item => `
     <div class="withdrawal-item">
       <div>
         <strong>${formatMoney(item.amount)}</strong>
@@ -601,53 +602,101 @@ async function loadWithdrawals() {
   `).join("");
 }
 
-/*
-  السحب غير مفعل حتى يتم تجهيز إجراء آمن
-  يحجز الرصيد ويمنع تكرار طلبات السحب.
-*/
-
 async function requestWithdrawal(event) {
   event.preventDefault();
+  hideMessage("withdrawMessage");
 
-  showMessage(
-    "withdrawMessage",
-    "طلبات السحب قيد التجهيز، ولن نطلب منك أي رسوم أو إحالات لسحب أرباحك.",
-    "error"
-  );
+  const amount = Number($("withdrawAmount")?.value);
+  const method = $("withdrawMethod")?.value;
+  const walletNumber = $("withdrawNumber")?.value.trim();
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showMessage("withdrawMessage", "أدخل مبلغًا صحيحًا.", "error");
+    return;
+  }
+
+  if (!["vodafone_cash", "etisalat_cash"].includes(method)) {
+    showMessage("withdrawMessage", "اختر وسيلة السحب.", "error");
+    return;
+  }
+
+  if (!/^01[0125][0-9]{8}$/.test(walletNumber)) {
+    showMessage("withdrawMessage", "رقم المحفظة يجب أن يكون رقمًا مصريًا صحيحًا من 11 رقمًا.", "error");
+    return;
+  }
+
+  if (amount > availableBalance) {
+    showMessage(
+      "withdrawMessage",
+      "المبلغ أكبر من رصيدك المتاح: " + formatMoney(availableBalance),
+      "error"
+    );
+    return;
+  }
+
+  const button = $("withdrawForm")?.querySelector('button[type="submit"]');
+  if (button) {
+    button.disabled = true;
+    button.textContent = "جارٍ إرسال الطلب...";
+  }
+
+  try {
+    const { data, error } = await db.rpc("request_withdrawal", {
+      p_amount: amount,
+      p_payment_method: method,
+      p_wallet_number: walletNumber
+    });
+
+    if (error) throw error;
+
+    if (!data || data.success !== true) {
+      throw new Error(data?.message || "لم يتم إنشاء طلب السحب.");
+    }
+
+    $("withdrawForm").reset();
+
+    showMessage(
+      "withdrawMessage",
+      data.message || "تم إرسال طلب السحب بنجاح، وهو الآن قيد المراجعة."
+    );
+
+    await Promise.all([
+      loadWithdrawals(),
+      loadWallet()
+    ]);
+
+  } catch (error) {
+    console.error("Withdrawal request error:", error);
+    showMessage("withdrawMessage", error.message || "تعذر إرسال طلب السحب.", "error");
+
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "إرسال طلب السحب";
+    }
+  }
 }
 
-/* ربط النماذج */
+/* ربط النماذج والأزرار */
 
 function setupForms() {
-  if ($("profileForm")) {
-    $("profileForm").addEventListener("submit", saveProfile);
-  }
+  $("profileForm")?.addEventListener("submit", saveProfile);
+  $("surveyAnswerForm")?.addEventListener("submit", submitSurvey);
+  $("withdrawForm")?.addEventListener("submit", requestWithdrawal);
 
-  if ($("answerSurveyForm")) {
-    $("answerSurveyForm").addEventListener("submit", submitSurvey);
-  }
+  $("refreshSurveys")?.addEventListener("click", loadSurveys);
 
-  if ($("withdrawForm")) {
-    $("withdrawForm").addEventListener("submit", requestWithdrawal);
-  }
-
-  if ($("refreshSurveys")) {
-    $("refreshSurveys").addEventListener("click", loadSurveys);
-  }
-
-  if ($("logoutButton")) {
-    $("logoutButton").addEventListener("click", logout);
-  }
-
-  if ($("logoutBtn")) {
-    $("logoutBtn").addEventListener("click", logout);
-  }
-
-  loadWithdrawals();
+  $("logoutBtn")?.addEventListener("click", logout);
 }
 
 async function logout() {
-  await db.auth.signOut();
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    alert("تعذر تسجيل الخروج: " + error.message);
+    return;
+  }
+
   window.location.href = "index.html";
 }
 
