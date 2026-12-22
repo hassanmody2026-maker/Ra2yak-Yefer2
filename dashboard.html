@@ -146,3 +146,153 @@
     <div id="profileMessage" class="message"></div>
   </form>
 </section>
+<!-- المحفظة -->
+<section class="content-section" id="walletSection">
+  <div class="section-heading">
+    <div>
+      <h2>محفظتي</h2>
+      <p>تابع رصيدك والمكافآت التي حصلت عليها.</p>
+    </div>
+  </div>
+
+  <div class="wallet-card">
+    <span>الرصيد المتاح</span>
+    <strong id="walletPageBalance">0.00 ج.م</strong>
+    <small>جنيه مصري</small>
+  </div>
+
+  <h3 class="subheading">سجل المعاملات</h3>
+  <div id="transactionsList" class="transactions-list">
+    <div class="empty-state">جارٍ تحميل المعاملات...</div>
+  </div>
+</section>
+
+<!-- السحب -->
+<section class="content-section" id="withdrawSection">
+  <div class="section-heading">
+    <div>
+      <h2>طلب سحب الرصيد</h2>
+      <p>يمكنك تقديم طلب سحب لمراجعته من الإدارة.</p>
+    </div>
+  </div>
+
+  <div class="withdraw-warning">
+    طلب السحب لا يعني أن المبلغ تم تحويله.
+    سيتم تحديث حالته بعد مراجعة الإدارة وتنفيذ التحويل فعلياً.
+  </div>
+
+  <form id="withdrawForm" class="form-card">
+    <label for="withdrawAmount">المبلغ المطلوب بالجنيه</label>
+    <input id="withdrawAmount" type="number" min="1" step="0.01" required>
+
+    <label for="withdrawMethod">وسيلة السحب</label>
+    <select id="withdrawMethod" required>
+      <option value="">اختر وسيلة السحب</option>
+      <option value="vodafone_cash">فودافون كاش</option>
+      <option value="etisalat_cash">اتصالات كاش</option>
+    </select>
+
+    <label for="withdrawNumber">رقم المحفظة</label>
+    <input id="withdrawNumber" type="tel" inputmode="numeric" required>
+
+    <button class="main-btn" type="submit">إرسال طلب السحب</button>
+    <div id="withdrawMessage" class="message"></div>
+  </form>
+
+  <h3 class="subheading">طلبات السحب السابقة</h3>
+  <div id="withdrawalsList" class="transactions-list">
+    <div class="empty-state">جارٍ تحميل الطلبات...</div>
+  </div>
+</section>
+
+<!-- الدعم الفني -->
+<section class="content-section" id="supportSection">
+
+  <div class="section-heading">
+    <div>
+      <h2>الدعم الفني</h2>
+      <p>نحن هنا لمساعدتك في أي استفسار أو مشكلة تواجهك.</p>
+    </div>
+  </div>
+
+  <div class="withdraw-warning">
+    يمكنك إرسال شكوى بخصوص تأخر السحب أو الاستفسار عن حسابك أو المكافآت.
+    تابع رد فريق الدعم من نفس الصفحة.
+  </div>
+
+  <form id="supportTicketForm" class="form-card">
+
+    <h3>إرسال تذكرة جديدة</h3>
+
+    <label for="supportCategory">نوع الطلب</label>
+    <select id="supportCategory" required>
+      <option value="">اختر نوع الطلب</option>
+      <option value="withdrawal">تأخر أو مشكلة في السحب</option>
+      <option value="wallet">الرصيد والمحفظة</option>
+      <option value="survey">الاستطلاعات والمشاركات</option>
+      <option value="account">الحساب وتسجيل الدخول</option>
+      <option value="technical">مشكلة تقنية</option>
+      <option value="other">استفسار أو شكوى أخرى</option>
+    </select>
+
+    <label for="supportSubject">عنوان المشكلة</label>
+    <input id="supportSubject" type="text" maxlength="150"
+      placeholder="اكتب عنوانًا مختصرًا للمشكلة" required>
+
+    <label for="supportFirstMessage">تفاصيل الرسالة</label>
+    <textarea id="supportFirstMessage" rows="5" maxlength="3000"
+      placeholder="اشرح لنا المشكلة بالتفصيل..." required></textarea>
+
+    <button class="main-btn" id="createSupportTicketBtn" type="submit">
+      إرسال إلى الدعم الفني
+    </button>
+
+    <div id="supportTicketMessage" class="message"></div>
+  </form>
+
+  <h3 class="subheading">تذاكر الدعم الخاصة بك</h3>
+
+  <div id="supportTicketsList" class="transactions-list">
+    <div class="empty-state">جارٍ تحميل تذاكر الدعم...</div>
+  </div>
+
+  <div id="supportConversation" class="form-card" hidden>
+    <div class="section-heading">
+      <div>
+        <h3 id="supportConversationTitle">محادثة الدعم</h3>
+        <p id="supportConversationStatus"></p>
+      </div>
+      <button type="button" id="closeSupportConversation" class="small-btn">
+        إغلاق المحادثة
+      </button>
+    </div>
+
+    <div id="supportMessagesList" class="transactions-list"></div>
+
+    <form id="supportReplyForm">
+      <label for="supportReplyText">اكتب ردك</label>
+      <textarea id="supportReplyText" rows="4" maxlength="3000"
+        placeholder="اكتب رسالتك هنا..." required></textarea>
+
+      <button class="main-btn" type="submit">إرسال الرد</button>
+      <div id="supportReplyMessage" class="message"></div>
+    </form>
+  </div>
+
+</section>
+
+</main>
+
+<footer class="page-footer">
+  رأيك يفرق © 2026 - جميع الحقوق محفوظة
+</footer>
+
+</div>
+
+<div id="globalMessage" class="global-message"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="dashboard.js?v=20261223-support-1"></script>
+
+</body>
+</html>
