@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#542b72">
+  <title>لوحة إدارة رأيك يفرق</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="brand-mark">ر</div>
+      <h1>رأيك يفرق</h1>
+      <p>دخول لوحة الإدارة</p>
+
+      <form id="loginForm">
+        <label for="adminEmail">البريد الإلكتروني</label>
+        <input id="adminEmail" type="email" required
+               placeholder="البريد الإلكتروني">
+
+        <label for="adminPassword">كلمة المرور</label>
+        <input id="adminPassword" type="password" required
+               placeholder="كلمة المرور">
+
+        <button type="submit" id="loginButton">دخول المدير</button>
+      </form>
+
+      <div id="loginMessage" class="message"></div>
+    </div>
+  </div>
+
+  <div id="adminApp" class="app hidden">
+
+    <header class="topbar">
+      <div>
+        <h1>رأيك يفرق</h1>
+        <span>لوحة التحكم والإدارة</span>
+      </div>
+      <button id="logoutButton" class="logout-button">تسجيل الخروج</button>
+    </header>
+
+    <main class="container">
+
+      <section class="welcome">
+        <div>
+          <h2>مرحبًا بك في لوحة الإدارة</h2>
+          <p>إدارة المنصة والشركات والاستطلاعات والمكافآت.</p>
+        </div>
+        <div class="admin-badge">مدير المنصة</div>
+      </section>
+
+      <div id="globalMessage" class="message"></div>
+
+      <section class="stats-grid">
+        <article class="stat-card">
+          <span>الشركات</span>
+          <strong id="statCompanies">0</strong>
+        </article>
+        <article class="stat-card">
+          <span>الاستطلاعات</span>
+          <strong id="statSurveys">0</strong>
+        </article>
+        <article class="stat-card">
+          <span>الإجابات المعلقة</span>
+          <strong id="statResponses">0</strong>
+        </article>
+        <article class="stat-card">
+          <span>طلبات السحب المعلقة</span>
+          <strong id="statWithdrawals">0</strong>
+        </article>
+        <article class="stat-card">
+          <span>أرباح المنصة</span>
+          <strong id="statEarnings">0 ج.م</strong>
+        </article>
+        <article class="stat-card">
+          <span>إجمالي المستخدمين</span>
+          <strong id="statUsers">0</strong>
+        </article>
+      </section>
+
+      <nav class="tabs" id="adminTabs">
+        <button class="tab active" data-section="companiesSection">الشركات</button>
+        <button class="tab" data-section="surveysSection">الاستطلاعات</button>
+        <button class="tab" data-section="responsesSection">الإجابات</button>
+        <button class="tab" data-section="paymentsSection">التحصيل والميزانيات</button>
+        <button class="tab" data-section="withdrawalsSection">طلبات السحب</button>
+        <button class="tab" data-section="walletSection">المحافظ</button>
+        <button class="tab" data-section="usersSection">المستخدمون</button>
+        <button class="tab" data-section="referralsSection">الإحالات</button>
+      </nav>
+
+      <section id="companiesSection" class="admin-section active">
+        <div class="section-heading">
+          <h2>إدارة الشركات</h2>
+          <button class="refresh-button" data-refresh="companies">تحديث</button>
+        </div>
+        <div id="companiesList" class="data-list"></div>
+      </section>
+
+      <section id="surveysSection" class="admin-section">
+        <div class="section-heading">
+          <h2>إدارة الاستطلاعات</h2>
+          <button class="refresh-button" data-refresh="surveys">تحديث</button>
+        </div>
+        <div id="surveysList" class="data-list"></div>
+      </section>
+
+      <section id="responsesSection" class="admin-section">
+        <div class="section-heading">
+          <h2>مراجعة الإجابات والمكافآت</h2>
+          <button class="refresh-button" data-refresh="responses">تحديث</button>
+        </div>
+        <div id="responsesList" class="data-list"></div>
+      </section>
+
+      <section id="paymentsSection" class="admin-section">
+        <div class="section-heading">
+          <h2>التحصيل والميزانيات</h2>
+          <button class="refresh-button" data-refresh="payments">تحديث</button>
+        </div>
+        <div id="paymentsList" class="data-list"></div>
+      </section>
+
+      <section id="withdrawalsSection" class="admin-section">
+        <div class="section-heading">
+          <h2>طلبات السحب</h2>
+          <button class="refresh-button" data-refresh="withdrawals">تحديث</button>
+        </div>
+        <div id="withdrawalsList" class="data-list"></div>
+      </section>
+
+      <section id="walletSection" class="admin-section">
+        <div class="section-heading">
+          <h2>حركات المحافظ</h2>
+          <button class="refresh-button" data-refresh="wallet">تحديث</button>
+        </div>
+        <div id="walletList" class="data-list"></div>
+      </section>
+
+      <section id="usersSection" class="admin-section">
+        <div class="section-heading">
+          <h2>المستخدمون</h2>
+          <button class="refresh-button" data-refresh="users">تحديث</button>
+        </div>
+        <div id="usersList" class="data-list"></div>
+      </section>
+
+      <section id="referralsSection" class="admin-section">
+        <div class="section-heading">
+          <h2>الإحالات</h2>
+          <button class="refresh-button" data-refresh="referrals">تحديث</button>
+        </div>
+        <div id="referralsList" class="data-list"></div>
+      </section>
+
+    </main>
+
+    <footer>
+      رأيك يفرق © <span id="currentYear"></span>
+    </footer>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
