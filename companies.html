@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#542b78">
+<title>بوابة الشركات | رأيك يفرق</title>
+<link rel="stylesheet" href="companies.css">
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">رأيك يفرق</a>
+<a href="index.html">العودة للرئيسية</a>
+</header>
+
+<main>
+<section class="hero">
+<span class="eyebrow">بوابة الشركات وأبحاث السوق</span>
+<h1>نجاح شركتكم يبدأ من <em>فهم عملائكم</em></h1>
+<p>استمعوا إلى جمهوركم، واكتشفوا احتياجاته وتفضيلاته، وحوّلوا آراءه إلى رؤى تساعدكم على تطوير منتجاتكم وخدماتكم واتخاذ قرارات أكثر دقة.</p>
+<div class="chips">
+<span>استطلاعات مخصصة</span>
+<span>جمهور مستهدف</span>
+<span>نتائج قابلة للتحليل</span>
+<span>طلب تعاقد واضح</span>
+</div>
+</section>
+
+<section class="intro">
+<h2>شراكة تدعم تقدم أعمالكم وازدهارها</h2>
+<p>في «رأيك يفرق» نمنحكم مساحة منظمة لإعداد استطلاعات الرأي وأبحاث السوق، وتحديد عدد المشاركين والمكافأة المقترحة، ثم إرسال طلبكم لمراجعته وتأكيد الميزانية قبل نشر الاستطلاع. لأن القرارات الناجحة تبدأ بسماع صوت العميل.</p>
+</section>
+
+<section class="panel" id="portal">
+<div class="panel-head">
+<div>
+<span class="eyebrow">ابدأ من هنا</span>
+<h2>بوابة التعاقد مع الشركات</h2>
+<p>سجل الدخول أو أنشئ حساب شركتك، ثم أرسل تفاصيل الاستطلاع.</p>
+</div>
+<span class="secure">بياناتك محفوظة بأمان</span>
+</div>
+
+<div id="authBox" class="card">
+<div class="tabs">
+<button class="tab active" id="loginTab">تسجيل الدخول</button>
+<button class="tab" id="signupTab">إنشاء حساب شركة</button>
+</div>
+<form id="authForm">
+<div id="nameWrap" hidden>
+<label>اسم المسؤول</label>
+<input id="fullName" autocomplete="name" placeholder="الاسم بالكامل">
+</div>
+<label>البريد الإلكتروني</label>
+<input id="email" type="email" autocomplete="email" required placeholder="name@company.com">
+<label>كلمة المرور</label>
+<input id="password" type="password" minlength="8" autocomplete="current-password" required placeholder="8 أحرف على الأقل">
+<button class="btn" id="authSubmit">دخول</button>
+<p class="msg" id="authMsg" aria-live="polite"></p>
+</form>
+</div>
+
+<div id="companySetup" class="card" hidden>
+<h3>بيانات شركتك</h3>
+<p class="muted">أكمل البيانات مرة واحدة لبدء إعداد استطلاعاتك.</p>
+<form id="companyForm">
+<label>اسم الشركة</label>
+<input id="companyName" required>
+<label>البريد الرسمي للتواصل</label>
+<input id="companyEmail" type="email" required>
+<label>رقم الهاتف</label>
+<input id="companyPhone" type="tel" required>
+<label>مجال النشاط</label>
+<input id="businessType" required placeholder="مثال: أغذية، تجزئة، خدمات...">
+<button class="btn">حفظ بيانات الشركة</button>
+<p class="msg" id="companyMsg"></p>
+</form>
+</div>
+
+<div id="dashboard" hidden>
+<div class="dash-head">
+<div>
+<h3 id="welcomeCompany">لوحة شركتك</h3>
+<p class="muted">أنشئ استطلاعاً وأرسله لفريق رأيك يفرق للمراجعة.</p>
+</div>
+<button class="btn light" id="logoutBtn">تسجيل الخروج</button>
+</div>
+
+<div class="card">
+<h3>إنشاء استطلاع جديد</h3>
+<form id="surveyForm">
+<label>عنوان الاستطلاع</label>
+<input id="surveyTitle" required maxlength="140" placeholder="مثال: تقييم تجربة العملاء">
+
+<label>وصف وهدف الاستطلاع</label>
+<textarea id="surveyDescription" required rows="3" placeholder="ما الذي تريدون معرفته من الجمهور؟"></textarea>
+
+<label>الفئة المستهدفة</label>
+<input id="audience" required placeholder="مثال: عملاء منتجات العناية من 18 إلى 40 عاماً">
+
+<div class="row">
+<div>
+<label>عدد المشاركين المطلوب</label>
+<input id="participants" type="number" min="1" max="100000" required>
+</div>
+<div>
+<label>المكافأة المقترحة لكل مشارك (جنيه)</label>
+<input id="reward" type="number" min="0" step="0.01" required>
+</div>
+</div>
+
+<div class="question-head">
+<h4>أسئلة الاستطلاع</h4>
+<button type="button" class="btn light small" id="addQuestion">+ إضافة سؤال</button>
+</div>
+
+<div id="questions"></div>
+
+<div class="budget" id="budgetBox">ميزانية المكافآت المقترحة: —</div>
+
+<p class="note">التكلفة النهائية وعمولة المنصة يتم تأكيدهما بعد مراجعة الطلب. إرسال الطلب لا يعني نشر الاستطلاع أو تحصيل الأموال تلقائياً.</p>
+
+<button class="btn">إرسال طلب الاستطلاع للمراجعة</button>
+<p class="msg" id="surveyMsg"></p>
+</form>
+</div>
+
+<div class="card history">
+<h3>استطلاعات شركتك</h3>
+<div id="surveyList" class="muted">لا توجد استطلاعات حتى الآن.</div>
+</div>
+</div>
+</section>
+
+<section class="steps">
+<h2>كيف تبدأ الشراكة؟</h2>
+<div class="steps-grid">
+<article>
+<b>01</b>
+<h3>أنشئ حساب شركتك</h3>
+<p>أدخل بيانات التواصل والنشاط التجاري.</p>
+</article>
+<article>
+<b>02</b>
+<h3>صمم استطلاعك</h3>
+<p>اكتب الأسئلة وحدد الجمهور وعدد المشاركين والمكافأة المقترحة.</p>
+</article>
+<article>
+<b>03</b>
+<h3>راجع واعتمد</h3>
+<p>يراجع فريق المنصة طلبكم ويؤكد الميزانية وآلية التنفيذ قبل النشر.</p>
+</article>
+</div>
+</section>
+</main>
+
+<footer>رأيك يفرق — رأي العميل بداية التطوير والنجاح.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="companies.js"></script>
+</body>
+</html>
