@@ -11,6 +11,7 @@
   let currentCompany = null;
   let authMode = "login";
   let questionCounter = 0;
+  let isAdminPreview = false;
 
   const $ = id => document.getElementById(id);
 
@@ -36,6 +37,23 @@
     return Number(value || 0).toLocaleString("ar-EG", {
       maximumFractionDigits: 2
     }) + " جنيه";
+  }
+
+  // التحقق من حساب الشركة أو المدير من قاعدة البيانات
+  async function isCompanyOrAdmin(user) {
+    if (user?.user_metadata?.account_type === "company") {
+      isAdminPreview = false;
+      return true;
+    }
+
+    const { data, error } = await db.rpc("is_platform_admin");
+
+    if (error) {
+      throw new Error("تعذر التحقق من صلاحية حساب المدير: " + error.message);
+    }
+
+    isAdminPreview = data === true;
+    return isAdminPreview;
   }
 
   async function initialize() {
@@ -78,6 +96,7 @@
       if (event === "SIGNED_OUT") {
         currentUser = null;
         currentCompany = null;
+        isAdminPreview = false;
         showAuth();
       }
 
@@ -187,15 +206,9 @@
 
         if (error) throw error;
 
-        if (
-          !data.user ||
-          data.user.user_metadata?.account_type !== "company"
-        ) {
+        if (!data.user || !(await isCompanyOrAdmin(data.user))) {
           await db.auth.signOut();
-
-          throw new Error(
-            "هذا حساب مستخدم عادي وليس حساب شركة. أنشئ حساب شركة مستقلًا."
-          );
+          throw new Error("هذا الحساب ليس حساب شركة أو مديرًا معتمدًا.");
         }
 
         await loadAccount(data.user);
@@ -212,17 +225,24 @@
   async function loadAccount(user) {
     currentUser = user;
 
-    if (user.user_metadata?.account_type !== "company") {
-      await db.auth.signOut();
+    let allowedAccount = false;
 
+    try {
+      allowedAccount = await isCompanyOrAdmin(user);
+    } catch (error) {
       showAuth();
+      message("authMsg", translateError(error), true);
+      return;
+    }
 
+    if (!allowedAccount) {
+      await db.auth.signOut();
+      showAuth();
       message(
         "authMsg",
         "هذا الحساب غير مخصص للشركات. استخدم حساب شركة مستقلًا.",
         true
       );
-
       return;
     }
 
@@ -294,8 +314,14 @@
 
     if (!company) {
       $("companySetup").hidden = false;
-
       $("companyEmail").value = user.email || "";
+
+      if (isAdminPreview) {
+        message(
+          "companyMsg",
+          "وضع اختبار المدير: يمكنك إنشاء شركة تجريبية لاختبار البوابة."
+        );
+      }
 
       return;
     }
@@ -306,6 +332,22 @@
 
     $("welcomeCompany").textContent =
       "مرحبًا، " + company.company_name;
+
+    if (isAdminPreview) {
+      let notice = document.getElementById("adminPreviewNotice");
+
+      if (!notice) {
+        notice = document.createElement("div");
+        notice.id = "adminPreviewNotice";
+        notice.style.cssText =
+          "margin:15px 0;padding:12px 16px;border:1px solid #e7c77b;border-radius:10px;background:#fff8e7;color:#76551a;font-weight:700";
+
+        notice.textContent =
+          "وضع اختبار المدير: بيانات تجريبية. لا تنشر استطلاعًا قبل مراجعة الإدارة وتأكيد الميزانية.";
+
+        $("dashboard").prepend(notice);
+      }
+    }
 
     await loadSurveys();
   }
@@ -321,15 +363,21 @@
 
     if (!currentUser) return;
 
-    if (
-      currentUser.user_metadata?.account_type !== "company"
-    ) {
+    let allowedAccount = false;
+
+    try {
+      allowedAccount = await isCompanyOrAdmin(currentUser);
+    } catch (error) {
+      message("companyMsg", translateError(error), true);
+      return;
+    }
+
+    if (!allowedAccount) {
       message(
         "companyMsg",
-        "يجب استخدام حساب شركة مستقل.",
+        "يجب استخدام حساب شركة أو حساب مدير المنصة.",
         true
       );
-
       return;
     }
 
@@ -373,6 +421,22 @@
 
       $("welcomeCompany").textContent =
         "مرحبًا، " + data.company_name;
+
+      if (isAdminPreview) {
+        let notice = document.getElementById("adminPreviewNotice");
+
+        if (!notice) {
+          notice = document.createElement("div");
+          notice.id = "adminPreviewNotice";
+          notice.style.cssText =
+            "margin:15px 0;padding:12px 16px;border:1px solid #e7c77b;border-radius:10px;background:#fff8e7;color:#76551a;font-weight:700";
+
+          notice.textContent =
+            "وضع اختبار المدير: هذه بيانات تجريبية.";
+
+          $("dashboard").prepend(notice);
+        }
+      }
 
       await loadSurveys();
 
