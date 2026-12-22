@@ -238,7 +238,7 @@
         "error"
       );
     }
-  }
+      }
 
   function showLogin() {
     $("adminApp")?.classList.add("hidden");
@@ -374,51 +374,58 @@
 
   async function loadSurveys() {
     setLoading("surveysList");
-
-    const { data, error } = await db
-      .from("surveys")
-      .select("*")
-      .order("created_at", { ascending: false });
-
+    const { data, error } = await db.from("surveys").select("*").order("created_at", { ascending: false });
     if (error) throw error;
+    if (!data?.length) { setEmpty("surveysList"); return; }
 
-    if (!data?.length) {
-      setEmpty("surveysList");
-      return;
+    const surveyIds = data.map(item => item.id);
+    const companyIds = [...new Set(data.map(item => item.company_id))];
+    const [companiesResult, questionsResult] = await Promise.all([
+      db.from("companies").select("id, company_name").in("id", companyIds),
+      db.from("survey_questions").select("id, survey_id, question_text, question_type, options, is_required, question_order").in("survey_id", surveyIds).order("question_order", { ascending: true })
+    ]);
+    if (companiesResult.error) throw companiesResult.error;
+    if (questionsResult.error) throw questionsResult.error;
+
+    const companyMap = Object.fromEntries((companiesResult.data || []).map(item => [item.id, item.company_name]));
+    const questionsBySurvey = {};
+    for (const question of (questionsResult.data || [])) {
+      if (!questionsBySurvey[question.survey_id]) questionsBySurvey[question.survey_id] = [];
+      questionsBySurvey[question.survey_id].push(question);
     }
 
-    const companyIds = [...new Set(data.map(item => item.company_id))];
-
-    const { data: companies, error: companyError } = await db
-      .from("companies")
-      .select("id, company_name")
-      .in("id", companyIds);
-
-    if (companyError) throw companyError;
-
-    const companyMap = Object.fromEntries(
-      (companies || []).map(item => [item.id, item.company_name])
-    );
+    const typeLabels = {
+      single_choice: "اختيار واحد",
+      multiple_choice: "اختيارات متعددة",
+      text: "إجابة نصية",
+      rating: "تقييم",
+      yes_no: "نعم أو لا"
+    };
 
     $("surveysList").innerHTML = data.map(survey => {
       const actions = [];
+      if (["pending", "draft", "paused"].includes(survey.status)) actions.push(actionButton("تمويل ومراجعة ثم نشر", "fundSurvey", survey.id, "success"));
+      if (survey.status === "published") actions.push(actionButton("إيقاف الاستطلاع", "pauseSurvey", survey.id, "warning"));
+      if (survey.status === "paused") actions.push(actionButton("إلغاء الإيقاف", "resumeSurvey", survey.id, "success"));
 
-      if (["pending", "draft", "paused"].includes(survey.status)) {
-        actions.push(actionButton(
-          "تمويل ومراجعة ثم نشر",
-          "fundSurvey",
-          survey.id,
-          "success"
-        ));
-      }
-
-      if (survey.status === "published") {
-        actions.push(actionButton("إيقاف الاستطلاع", "pauseSurvey", survey.id, "warning"));
-      }
-
-      if (survey.status === "paused") {
-        actions.push(actionButton("إلغاء الإيقاف", "resumeSurvey", survey.id, "success"));
-      }
+      const questions = questionsBySurvey[survey.id] || [];
+      const questionsHTML = questions.length ? questions.map((question, index) => {
+        let options = question.options;
+        if (typeof options === "string") {
+          try { options = JSON.parse(options); }
+          catch (_) { options = options.split(/[,\n]/).map(item => item.trim()).filter(Boolean); }
+        }
+        const optionsHTML = Array.isArray(options) && options.length
+          ? `<ul class="question-options">${options.map(option => `<li>${escapeHTML(String(option))}</li>`).join("")}</ul>`
+          : "";
+        return `
+          <div class="question-review">
+            <strong>السؤال ${index + 1}: ${escapeHTML(question.question_text || "—")}</strong>
+            <p>نوع الإجابة: ${escapeHTML(typeLabels[question.question_type] || question.question_type || "—")}</p>
+            ${optionsHTML}
+            <p>${question.is_required ? "سؤال إجباري" : "سؤال اختياري"}</p>
+          </div>`;
+      }).join("") : '<p class="muted">لا توجد أسئلة مسجلة لهذا الاستطلاع.</p>';
 
       return card(survey.title, `
         <p>الشركة: ${escapeHTML(companyMap[survey.company_id] || "—")}</p>
@@ -427,6 +434,8 @@
         <p>الإجابات المعتمدة: ${survey.completed_participants}</p>
         <p>الوصف: ${escapeHTML(survey.description || "—")}</p>
         <p>تاريخ الإنشاء: ${date(survey.created_at)}</p>
+        <hr><h4>أسئلة الاستطلاع واختياراتها (${questions.length})</h4>
+        ${questionsHTML}
         ${badge(survey.status)}
       `, actions.join(""));
     }).join("");
@@ -469,8 +478,7 @@
 
     const paymentMethod = prompt("اكتب طريقة التحصيل الفعلية:");
     if (!paymentMethod?.trim()) return;
-
-    const reference = prompt("أدخل رقم التحويل أو مرجع إثبات استلام المبلغ:");
+        const reference = prompt("أدخل رقم التحويل أو مرجع إثبات استلام المبلغ:");
     if (!reference?.trim()) return;
 
     const total = rewardBudget + platformFee;
