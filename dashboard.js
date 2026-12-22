@@ -10,6 +10,8 @@ let currentSurvey = null;
 let userResponses = [];
 let walletTransactions = [];
 let availableBalance = 0;
+let currentSupportTicket = null;
+let supportTickets = [];
 
 const $ = id => document.getElementById(id);
 
@@ -69,6 +71,10 @@ function showSection(sectionId) {
       button.dataset.target === sectionId
     );
   });
+
+  if (sectionId === "supportSection" && currentUser) {
+    loadSupportTickets();
+  }
 }
 
 function setupNavigation() {
@@ -149,10 +155,13 @@ async function loadProfile() {
 
   if ($("profileName")) $("profileName").value = data.full_name || "";
   if ($("profilePhone")) $("profilePhone").value = data.phone || "";
+
   if ($("profileGovernorate")) {
     $("profileGovernorate").value = data.governorate || "";
   }
+
   if ($("profileGender")) $("profileGender").value = data.gender || "";
+
   if ($("profileBirthYear")) {
     $("profileBirthYear").value = data.birth_year || "";
   }
@@ -170,6 +179,7 @@ async function saveProfile(event) {
   const phone = $("profilePhone")?.value.trim() || "";
   const governorate = $("profileGovernorate")?.value || "";
   const gender = $("profileGender")?.value || "";
+
   const birth_year = $("profileBirthYear")?.value
     ? Number($("profileBirthYear").value)
     : null;
@@ -238,7 +248,9 @@ async function loadSurveys() {
     userResponses.map(response => response.survey_id)
   );
 
-  const unanswered = available.filter(survey => !answered.has(survey.id));
+  const unanswered = available.filter(
+    survey => !answered.has(survey.id)
+  );
 
   if (!unanswered.length) {
     list.innerHTML = `
@@ -270,7 +282,6 @@ async function loadSurveys() {
     });
   });
 }
-
 async function openSurvey(surveyId) {
   const { data: survey, error } = await db
     .from("surveys")
@@ -349,9 +360,7 @@ function renderQuestions(questions) {
         <textarea name="${name}"
           ${question.is_required ? "required" : ""}
           placeholder="اكتب إجابتك هنا"></textarea>`;
-    }
-
-    else if (
+    } else if (
       question.question_type === "single_choice" ||
       question.question_type === "multiple_choice"
     ) {
@@ -367,9 +376,7 @@ function renderQuestions(questions) {
           ${escapeHTML(option)}
         </label>
       `).join("");
-    }
-
-    else if (question.question_type === "rating") {
+    } else if (question.question_type === "rating") {
       input = `
         <select name="${name}" ${question.is_required ? "required" : ""}>
           <option value="">اختر التقييم</option>
@@ -377,9 +384,7 @@ function renderQuestions(questions) {
             `<option value="${number}">${number} من 5</option>`
           ).join("")}
         </select>`;
-    }
-
-    else if (question.question_type === "yes_no") {
+    } else if (question.question_type === "yes_no") {
       input = `
         <label><input type="radio" name="${name}" value="نعم"> نعم</label>
         <label><input type="radio" name="${name}" value="لا"> لا</label>`;
@@ -560,7 +565,6 @@ async function loadWallet() {
     ).length;
   }
 }
-
 /* السحب */
 
 async function loadWithdrawals() {
@@ -635,6 +639,7 @@ async function requestWithdrawal(event) {
   }
 
   const button = $("withdrawForm")?.querySelector('button[type="submit"]');
+
   if (button) {
     button.disabled = true;
     button.textContent = "جارٍ إرسال الطلب...";
@@ -660,10 +665,7 @@ async function requestWithdrawal(event) {
       data.message || "تم إرسال طلب السحب بنجاح، وهو الآن قيد المراجعة."
     );
 
-    await Promise.all([
-      loadWithdrawals(),
-      loadWallet()
-    ]);
+    await Promise.all([loadWithdrawals(), loadWallet()]);
 
   } catch (error) {
     console.error("Withdrawal request error:", error);
@@ -677,12 +679,298 @@ async function requestWithdrawal(event) {
   }
 }
 
+/* الدعم الفني */
+
+const supportStatusLabels = {
+  new: "جديدة",
+  in_progress: "جاري العمل عليها",
+  answered: "تم الرد",
+  closed: "مغلقة"
+};
+
+const supportCategoryLabels = {
+  withdrawal: "مشكلة في السحب",
+  wallet: "الرصيد والمحفظة",
+  survey: "الاستطلاعات والمشاركات",
+  account: "الحساب وتسجيل الدخول",
+  technical: "مشكلة تقنية",
+  other: "استفسار أو شكوى أخرى"
+};
+
+async function loadSupportTickets() {
+  const list = $("supportTicketsList");
+  if (!list) return;
+
+  list.innerHTML = '<div class="empty-state">جارٍ تحميل تذاكر الدعم...</div>';
+
+  const { data, error } = await db
+    .from("support_tickets")
+    .select("id, category, subject, status, created_at, updated_at")
+    .eq("user_id", currentUser.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Support tickets error:", error);
+    list.innerHTML = '<div class="empty-state">تعذر تحميل تذاكر الدعم.</div>';
+    return;
+  }
+
+  supportTickets = data || [];
+
+  if (!supportTickets.length) {
+    list.innerHTML = '<div class="empty-state">لا توجد تذاكر دعم حتى الآن. يمكنك إرسال تذكرة جديدة من النموذج أعلاه.</div>';
+    return;
+  }
+
+  list.innerHTML = supportTickets.map(ticket => `
+    <div class="transaction-item support-ticket-item">
+      <div>
+        <strong>${escapeHTML(ticket.subject)}</strong>
+        <small>
+          ${escapeHTML(supportCategoryLabels[ticket.category] || ticket.category)}
+          — ${formatDate(ticket.created_at)}
+        </small>
+        <small>الحالة: ${escapeHTML(supportStatusLabels[ticket.status] || ticket.status)}</small>
+      </div>
+      <button type="button" class="small-btn"
+        data-open-ticket="${escapeHTML(ticket.id)}">
+        فتح المحادثة
+      </button>
+    </div>
+  `).join("");
+
+  list.querySelectorAll("[data-open-ticket]").forEach(button => {
+    button.addEventListener("click", () => {
+      openSupportConversation(button.dataset.openTicket);
+    });
+  });
+}
+
+async function createSupportTicket(event) {
+  event.preventDefault();
+  hideMessage("supportTicketMessage");
+
+  const category = $("supportCategory")?.value;
+  const subject = $("supportSubject")?.value.trim();
+  const message = $("supportFirstMessage")?.value.trim();
+
+  if (!category || !subject || !message) {
+    showMessage("supportTicketMessage", "أكمل جميع البيانات المطلوبة.", "error");
+    return;
+  }
+
+  const button = $("createSupportTicketBtn");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "جارٍ إرسال التذكرة...";
+  }
+
+  try {
+    const { data: ticket, error: ticketError } = await db
+      .from("support_tickets")
+      .insert({
+        user_id: currentUser.id,
+        category,
+        subject,
+        status: "new"
+      })
+      .select("id")
+      .single();
+
+    if (ticketError) throw ticketError;
+
+    const { error: messageError } = await db
+      .from("support_messages")
+      .insert({
+        ticket_id: ticket.id,
+        sender_id: currentUser.id,
+        message
+      });
+
+    if (messageError) {
+      console.error("Support message error:", messageError);
+      showMessage(
+        "supportTicketMessage",
+        "تم إنشاء التذكرة، لكن تعذر إرسال الرسالة الأولى. افتح التذكرة وحاول الرد.",
+        "error"
+      );
+      await loadSupportTickets();
+      return;
+    }
+
+    $("supportTicketForm").reset();
+
+    showMessage(
+      "supportTicketMessage",
+      "تم إرسال شكواك بنجاح. يمكنك متابعة رد فريق الدعم من قائمة التذاكر."
+    );
+
+    await loadSupportTickets();
+
+  } catch (error) {
+    console.error("Create support ticket error:", error);
+    showMessage(
+      "supportTicketMessage",
+      "تعذر إرسال التذكرة: " + (error.message || ""),
+      "error"
+    );
+
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "إرسال إلى الدعم الفني";
+    }
+  }
+}
+
+async function openSupportConversation(ticketId) {
+  const ticket = supportTickets.find(item => item.id === ticketId);
+  if (!ticket) return;
+
+  currentSupportTicket = ticket;
+
+  $("supportConversation").hidden = false;
+  $("supportConversationTitle").textContent = ticket.subject;
+  $("supportConversationStatus").textContent =
+    "الحالة: " + (supportStatusLabels[ticket.status] || ticket.status);
+
+  hideMessage("supportReplyMessage");
+
+  const replyForm = $("supportReplyForm");
+  const replyInput = $("supportReplyText");
+  const replyButton = replyForm?.querySelector('button[type="submit"]');
+
+  const isClosed = ticket.status === "closed";
+
+  if (replyInput) {
+    replyInput.disabled = isClosed;
+    replyInput.placeholder = isClosed
+      ? "هذه التذكرة مغلقة."
+      : "اكتب رسالتك هنا...";
+  }
+
+  if (replyButton) {
+    replyButton.disabled = isClosed;
+  }
+
+  await loadSupportMessages(ticketId);
+
+  $("supportConversation").scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+}
+
+async function loadSupportMessages(ticketId) {
+  const list = $("supportMessagesList");
+  if (!list) return;
+
+  list.innerHTML = '<div class="empty-state">جارٍ تحميل المحادثة...</div>';
+
+  const { data, error } = await db
+    .from("support_messages")
+    .select("id, sender_id, message, created_at")
+    .eq("ticket_id", ticketId)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Support messages error:", error);
+    list.innerHTML = '<div class="empty-state">تعذر تحميل الرسائل.</div>';
+    return;
+  }
+
+  if (!data?.length) {
+    list.innerHTML = '<div class="empty-state">لا توجد رسائل في هذه المحادثة.</div>';
+    return;
+  }
+
+  list.innerHTML = data.map(item => {
+    const isUser = item.sender_id === currentUser.id;
+
+    return `
+      <div class="transaction-item">
+        <div>
+          <strong>${isUser ? "أنت" : "فريق الدعم"}</strong>
+          <p>${escapeHTML(item.message).replace(/\n/g, "<br>")}</p>
+          <small>${formatDate(item.created_at)}</small>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function sendSupportReply(event) {
+  event.preventDefault();
+  hideMessage("supportReplyMessage");
+
+  if (!currentSupportTicket) return;
+
+  if (currentSupportTicket.status === "closed") {
+    showMessage("supportReplyMessage", "هذه التذكرة مغلقة.", "error");
+    return;
+  }
+
+  const message = $("supportReplyText")?.value.trim();
+
+  if (!message) {
+    showMessage("supportReplyMessage", "اكتب رسالتك أولاً.", "error");
+    return;
+  }
+
+  const button = $("supportReplyForm")?.querySelector('button[type="submit"]');
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "جارٍ الإرسال...";
+  }
+
+  try {
+    const { error } = await db
+      .from("support_messages")
+      .insert({
+        ticket_id: currentSupportTicket.id,
+        sender_id: currentUser.id,
+        message
+      });
+
+    if (error) throw error;
+
+    $("supportReplyText").value = "";
+
+    showMessage("supportReplyMessage", "تم إرسال ردك بنجاح.");
+
+    await loadSupportMessages(currentSupportTicket.id);
+
+  } catch (error) {
+    console.error("Support reply error:", error);
+    showMessage(
+      "supportReplyMessage",
+      "تعذر إرسال الرد: " + (error.message || ""),
+      "error"
+    );
+
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "إرسال الرد";
+    }
+  }
+}
+
 /* ربط النماذج والأزرار */
 
 function setupForms() {
   $("profileForm")?.addEventListener("submit", saveProfile);
   $("surveyAnswerForm")?.addEventListener("submit", submitSurvey);
   $("withdrawForm")?.addEventListener("submit", requestWithdrawal);
+
+  $("supportTicketForm")?.addEventListener("submit", createSupportTicket);
+  $("supportReplyForm")?.addEventListener("submit", sendSupportReply);
+
+  $("closeSupportConversation")?.addEventListener("click", () => {
+    $("supportConversation").hidden = true;
+    currentSupportTicket = null;
+  });
 
   $("refreshSurveys")?.addEventListener("click", loadSurveys);
 
