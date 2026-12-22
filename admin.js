@@ -258,6 +258,11 @@
     document.querySelectorAll(".tab").forEach(tab => {
       tab.classList.toggle("active", tab.dataset.section === sectionId);
     });
+
+    const sectionName = sectionId.replace("Section", "");
+    if (sectionName !== sectionId) {
+      loadSection(sectionName);
+    }
   }
 
   async function loadSection(name) {
@@ -322,7 +327,10 @@
       );
 
       if ($("statCompanies")) $("statCompanies").textContent = companies;
-      if ($("statSurveys")) $("(" + "statSurveys").textContent = surveys;
+
+      // تم إصلاح الخطأ الذي كان يوقف تحميل بقية الإحصائيات.
+      if ($("statSurveys")) $("statSurveys").textContent = surveys;
+
       if ($("statResponses")) $("statResponses").textContent = responses;
       if ($("statWithdrawals")) $("statWithdrawals").textContent = withdrawals;
       if ($("statUsers")) $("statUsers").textContent = users;
@@ -695,11 +703,6 @@
     }).join("");
   }
 
-  /*
-   * تأكيد الدفع:
-   * لا نحدّث الحالة مباشرة.
-   * نستدعي RPC آمنة تخصم الرصيد وتحدّث حالة الطلب في معاملة واحدة.
-   */
   async function updateWithdrawal(id, status) {
     let note = "";
 
@@ -728,12 +731,10 @@
 
       note = "تم تأكيد تنفيذ الدفع يدويًا بواسطة الإدارة.";
 
-      const { error: noteError } = await db
-        .from("withdrawal_requests")
+      // تحديث الملاحظة اختياري؛ نجاح الدفع لا يُلغى إذا فشل تحديثها.
+      await db.from("withdrawal_requests")
         .update({ admin_note: note })
         .eq("id", id);
-
-      if (noteError) throw noteError;
 
     } else {
       const { error } = await db
