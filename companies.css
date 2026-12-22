@@ -18,6 +18,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 20px;
 }
 
 body {
@@ -63,7 +64,7 @@ a {
 }
 
 main {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .hero {
@@ -109,12 +110,49 @@ main {
   margin-top: 28px;
 }
 
-.chips span {
+.chips a {
+  display: inline-block;
+  position: relative;
+  z-index: 2;
   padding: 7px 17px;
   border: 1px solid #ffffff55;
   border-radius: 30px;
   font-size: 13px;
   background: #ffffff12;
+  color: #fff;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.chips a:hover {
+  background: #ffffff28;
+  border-color: #fff;
+}
+
+.hero-cta {
+  display: inline-block;
+  position: relative;
+  z-index: 2;
+  margin-top: 28px;
+  padding: 12px 28px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--purple);
+  font-weight: 800;
+  transition: .2s;
+}
+
+.hero-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 18px #0002;
+}
+
+#custom-surveys,
+#target-audience,
+#results,
+#clear-contract,
+#portal {
+  scroll-margin-top: 25px;
 }
 
 .intro {
