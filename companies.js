@@ -4,6 +4,8 @@
   const SUPABASE_URL = "https://igfbzkuvfeqjrmnyocoe.supabase.co";
   const SUPABASE_KEY = "sb_publishable_DVsAAvZ5DQsjMJfTfI3WdQ_zWH8d5c5";
 
+  const COMPANY_STORAGE_KEY = "ra2yak-company-auth-v1";
+
   let db = null;
   let currentUser = null;
   let currentCompany = null;
@@ -15,6 +17,7 @@
   function message(id, text, error = false) {
     const el = $(id);
     if (!el) return;
+
     el.textContent = text;
     el.style.color = error ? "#c0395a" : "#16836f";
   }
@@ -41,9 +44,22 @@
       return;
     }
 
-    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    db = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY,
+      {
+        auth: {
+          storageKey: COMPANY_STORAGE_KEY,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      }
+    );
 
     bindEvents();
+
+    setAuthMode("login");
 
     const { data, error } = await db.auth.getSession();
 
@@ -54,6 +70,8 @@
 
     if (data.session) {
       await loadAccount(data.session.user);
+    } else {
+      showAuth();
     }
 
     db.auth.onAuthStateChange((event, session) => {
@@ -72,20 +90,26 @@
   }
 
   function bindEvents() {
-    $("loginTab").addEventListener("click", () => setAuthMode("login"));
-    $("signupTab").addEventListener("click", () => setAuthMode("signup"));
+    $("loginTab").addEventListener("click", () => {
+      setAuthMode("login");
+    });
+
+    $("signupTab").addEventListener("click", () => {
+      setAuthMode("signup");
+    });
 
     $("authForm").addEventListener("submit", handleAuth);
-
     $("companyForm").addEventListener("submit", saveCompany);
-
     $("surveyForm").addEventListener("submit", createSurvey);
 
     $("addQuestion").addEventListener("click", addQuestion);
 
     $("logoutBtn").addEventListener("click", async () => {
       const { error } = await db.auth.signOut();
-      if (error) alert(error.message);
+
+      if (error) {
+        alert(error.message);
+      }
     });
 
     $("participants").addEventListener("input", updateBudget);
@@ -119,33 +143,42 @@
     const password = $("password").value;
 
     $("authSubmit").disabled = true;
+
     message("authMsg", "جارٍ تنفيذ الطلب...");
 
     try {
       if (authMode === "signup") {
         const fullName = $("fullName").value.trim();
 
-        if (!fullName) throw new Error("اكتب اسم المسؤول.");
+        if (!fullName) {
+          throw new Error("اكتب اسم المسؤول.");
+        }
 
         const { data, error } = await db.auth.signUp({
           email,
           password,
           options: {
-            emailRedirectTo: window.location.origin + "/companies.html",
-            data: { full_name: fullName }
+            emailRedirectTo:
+              window.location.origin + "/companies.html",
+
+            data: {
+              full_name: fullName,
+              account_type: "company"
+            }
           }
         });
 
         if (error) throw error;
 
-        if (data.session) {
+        if (data.session && data.user) {
           await loadAccount(data.user);
         } else {
           message(
             "authMsg",
-            "تم إنشاء الحساب. راجع بريدك الإلكتروني لتأكيد التسجيل، ثم ارجع وسجل الدخول."
+            "تم إنشاء حساب الشركة. راجع بريدك الإلكتروني لتأكيد التسجيل، ثم ارجع وسجل الدخول."
           );
         }
+
       } else {
         const { data, error } = await db.auth.signInWithPassword({
           email,
@@ -154,10 +187,23 @@
 
         if (error) throw error;
 
+        if (
+          !data.user ||
+          data.user.user_metadata?.account_type !== "company"
+        ) {
+          await db.auth.signOut();
+
+          throw new Error(
+            "هذا حساب مستخدم عادي وليس حساب شركة. أنشئ حساب شركة مستقلًا."
+          );
+        }
+
         await loadAccount(data.user);
       }
+
     } catch (error) {
       message("authMsg", translateError(error), true);
+
     } finally {
       $("authSubmit").disabled = false;
     }
@@ -165,6 +211,20 @@
 
   async function loadAccount(user) {
     currentUser = user;
+
+    if (user.user_metadata?.account_type !== "company") {
+      await db.auth.signOut();
+
+      showAuth();
+
+      message(
+        "authMsg",
+        "هذا الحساب غير مخصص للشركات. استخدم حساب شركة مستقلًا.",
+        true
+      );
+
+      return;
+    }
 
     $("authBox").hidden = true;
     $("companySetup").hidden = true;
@@ -178,13 +238,39 @@
 
     if (profileError) {
       showAuth();
-      message("authMsg", "تعذر قراءة بيانات الحساب: " + profileError.message, true);
+
+      message(
+        "authMsg",
+        "تعذر قراءة بيانات الحساب: " + profileError.message,
+        true
+      );
+
       return;
     }
 
-    if (profile && profile.is_active === false) {
+    if (!profile) {
       showAuth();
-      message("authMsg", "هذا الحساب غير نشط حاليًا. تواصل مع إدارة المنصة.", true);
+
+      message(
+        "authMsg",
+        "لم يتم إنشاء ملف الحساب بعد. أعد تسجيل الدخول.",
+        true
+      );
+
+      return;
+    }
+
+    if (profile.is_active === false) {
+      await db.auth.signOut();
+
+      showAuth();
+
+      message(
+        "authMsg",
+        "هذا الحساب غير نشط حاليًا. تواصل مع إدارة المنصة.",
+        true
+      );
+
       return;
     }
 
@@ -196,19 +282,28 @@
 
     if (error) {
       showAuth();
-      message("authMsg", "تعذر قراءة بيانات الشركة: " + error.message, true);
+
+      message(
+        "authMsg",
+        "تعذر قراءة بيانات الشركة: " + error.message,
+        true
+      );
+
       return;
     }
 
     if (!company) {
       $("companySetup").hidden = false;
+
       $("companyEmail").value = user.email || "";
+
       return;
     }
 
     currentCompany = company;
 
     $("dashboard").hidden = false;
+
     $("welcomeCompany").textContent =
       "مرحبًا، " + company.company_name;
 
@@ -226,6 +321,18 @@
 
     if (!currentUser) return;
 
+    if (
+      currentUser.user_metadata?.account_type !== "company"
+    ) {
+      message(
+        "companyMsg",
+        "يجب استخدام حساب شركة مستقل.",
+        true
+      );
+
+      return;
+    }
+
     const payload = {
       owner_id: currentUser.id,
       company_name: $("companyName").value.trim(),
@@ -234,14 +341,20 @@
       business_type: $("businessType").value.trim()
     };
 
-    if (!payload.company_name || !payload.contact_email ||
-        !payload.contact_phone || !payload.business_type) {
+    if (
+      !payload.company_name ||
+      !payload.contact_email ||
+      !payload.contact_phone ||
+      !payload.business_type
+    ) {
       message("companyMsg", "أكمل جميع بيانات الشركة.", true);
       return;
     }
 
     const button = $("companyForm").querySelector("button");
+
     button.disabled = true;
+
     message("companyMsg", "جارٍ حفظ بيانات الشركة...");
 
     try {
@@ -262,8 +375,10 @@
         "مرحبًا، " + data.company_name;
 
       await loadSurveys();
+
     } catch (error) {
       message("companyMsg", translateError(error), true);
+
     } finally {
       button.disabled = false;
     }
@@ -275,15 +390,20 @@
     const id = questionCounter;
 
     const item = document.createElement("div");
+
     item.className = "question-item";
     item.dataset.questionId = id;
 
     item.innerHTML = `
       <label>نص السؤال ${id}</label>
-      <input class="q-text" maxlength="500"
-        required placeholder="اكتب السؤال هنا">
+
+      <input class="q-text"
+        maxlength="500"
+        required
+        placeholder="اكتب السؤال هنا">
 
       <label>نوع الإجابة</label>
+
       <select class="q-type">
         <option value="single_choice">اختيار واحد</option>
         <option value="multiple_choice">اختيارات متعددة</option>
@@ -294,12 +414,16 @@
 
       <div class="options-wrap">
         <label>الاختيارات (كل اختيار في سطر)</label>
-        <textarea class="q-options" rows="3"
+
+        <textarea class="q-options"
+          rows="3"
           placeholder="الاختيار الأول&#10;الاختيار الثاني&#10;الاختيار الثالث"></textarea>
       </div>
 
       <label>
-        <input class="q-required" type="checkbox" checked
+        <input class="q-required"
+          type="checkbox"
+          checked
           style="display:inline;width:auto">
         سؤال إجباري
       </label>
@@ -313,43 +437,60 @@
     const options = item.querySelector(".options-wrap");
 
     type.addEventListener("change", () => {
-      options.hidden = !["single_choice", "multiple_choice"].includes(type.value);
+      options.hidden = ![
+        "single_choice",
+        "multiple_choice"
+      ].includes(type.value);
     });
 
-    item.querySelector(".remove-question").addEventListener("click", () => {
-      item.remove();
-    });
+    item.querySelector(".remove-question").addEventListener(
+      "click",
+      () => item.remove()
+    );
 
     $("questions").appendChild(item);
   }
 
   function collectQuestions() {
-    const items = [...document.querySelectorAll(".question-item")];
+    const items = [
+      ...document.querySelectorAll(".question-item")
+    ];
 
     if (!items.length) {
       throw new Error("أضف سؤالًا واحدًا على الأقل.");
     }
 
     return items.map((item, index) => {
-      const questionText = item.querySelector(".q-text").value.trim();
-      const questionType = item.querySelector(".q-type").value;
-      const required = item.querySelector(".q-required").checked;
+      const questionText =
+        item.querySelector(".q-text").value.trim();
+
+      const questionType =
+        item.querySelector(".q-type").value;
+
+      const required =
+        item.querySelector(".q-required").checked;
 
       if (!questionText) {
-        throw new Error("اكتب نص السؤال رقم " + (index + 1));
+        throw new Error(
+          "اكتب نص السؤال رقم " + (index + 1)
+        );
       }
 
       let options = null;
 
-      if (["single_choice", "multiple_choice"].includes(questionType)) {
+      if (
+        ["single_choice", "multiple_choice"].includes(questionType)
+      ) {
         options = item.querySelector(".q-options").value
           .split("\n")
           .map(value => value.trim())
           .filter(Boolean);
 
         if (options.length < 2) {
-          throw new Error("السؤال رقم " + (index + 1) +
-            " يحتاج اختيارين على الأقل.");
+          throw new Error(
+            "السؤال رقم " + (index + 1) +
+            " يحتاج اختيارين على الأقل."
+          );
         }
       }
 
@@ -364,28 +505,43 @@
   }
 
   function updateBudget() {
-    const participants = Number($("participants").value || 0);
-    const reward = Number($("reward").value || 0);
+    const participants =
+      Number($("participants").value || 0);
 
-    const total = participants * reward;
+    const reward =
+      Number($("reward").value || 0);
 
     $("budgetBox").textContent =
-      "ميزانية المكافآت المقترحة: " + money(total);
+      "ميزانية المكافآت المقترحة: " +
+      money(participants * reward);
   }
 
   async function createSurvey(event) {
     event.preventDefault();
 
-    if (!currentCompany) {
-      message("surveyMsg", "يجب تسجيل بيانات الشركة أولًا.", true);
+    if (!currentCompany || !currentUser) {
+      message(
+        "surveyMsg",
+        "يجب تسجيل بيانات الشركة أولًا.",
+        true
+      );
+
       return;
     }
 
     const title = $("surveyTitle").value.trim();
-    const description = $("surveyDescription").value.trim();
-    const audience = $("audience").value.trim();
-    const participants = Number($("participants").value);
-    const reward = Number($("reward").value);
+
+    const description =
+      $("surveyDescription").value.trim();
+
+    const audience =
+      $("audience").value.trim();
+
+    const participants =
+      Number($("participants").value);
+
+    const reward =
+      Number($("reward").value);
 
     if (!title || !description || !audience) {
       message("surveyMsg", "أكمل بيانات الاستطلاع.", true);
@@ -393,7 +549,12 @@
     }
 
     if (!Number.isInteger(participants) || participants < 1) {
-      message("surveyMsg", "عدد المشاركين يجب أن يكون رقمًا صحيحًا أكبر من صفر.", true);
+      message(
+        "surveyMsg",
+        "عدد المشاركين يجب أن يكون رقمًا صحيحًا أكبر من صفر.",
+        true
+      );
+
       return;
     }
 
@@ -406,13 +567,17 @@
 
     try {
       questions = collectQuestions();
+
     } catch (error) {
       message("surveyMsg", error.message, true);
       return;
     }
 
-    const button = $("surveyForm").querySelector("button[type='submit']");
+    const button =
+      $("surveyForm").querySelector("button[type='submit']");
+
     button.disabled = true;
+
     message("surveyMsg", "جارٍ إرسال الاستطلاع...");
 
     try {
@@ -421,7 +586,10 @@
         .insert({
           company_id: currentCompany.id,
           title,
-          description: description + "\n\nالفئة المستهدفة: " + audience,
+          description:
+            description +
+            "\n\nالفئة المستهدفة: " +
+            audience,
           reward,
           target_participants: participants,
           completed_participants: 0,
@@ -445,25 +613,31 @@
         message(
           "surveyMsg",
           "تم إنشاء الطلب لكن تعذرت إضافة الأسئلة. احتفظ برقم الطلب: " +
-          survey.id + " — " + questionsError.message,
+          survey.id +
+          " — " +
+          questionsError.message,
           true
         );
+
         return;
       }
 
       $("surveyForm").reset();
       $("questions").innerHTML = "";
+
       addQuestion();
       updateBudget();
 
       message(
         "surveyMsg",
-        "تم إرسال طلب الاستطلاع بنجاح. الطلب الآن قيد مراجعة الإدارة، ولم يتم نشره بعد."
+        "تم إرسال طلب الاستطلاع بنجاح. الطلب قيد مراجعة الإدارة ولم يتم نشره بعد."
       );
 
       await loadSurveys();
+
     } catch (error) {
       message("surveyMsg", translateError(error), true);
+
     } finally {
       button.disabled = false;
     }
@@ -473,21 +647,28 @@
     if (!currentCompany) return;
 
     const container = $("surveyList");
+
     container.textContent = "جارٍ تحميل الاستطلاعات...";
 
     const { data, error } = await db
       .from("surveys")
-      .select("id, title, reward, target_participants, completed_participants, status, created_at")
+      .select(
+        "id, title, reward, target_participants, completed_participants, status, created_at"
+      )
       .eq("company_id", currentCompany.id)
       .order("created_at", { ascending: false });
 
     if (error) {
-      container.textContent = "تعذر تحميل الاستطلاعات: " + error.message;
+      container.textContent =
+        "تعذر تحميل الاستطلاعات: " + error.message;
+
       return;
     }
 
     if (!data || data.length === 0) {
-      container.textContent = "لا توجد استطلاعات حتى الآن.";
+      container.textContent =
+        "لا توجد استطلاعات حتى الآن.";
+
       return;
     }
 
@@ -502,28 +683,35 @@
 
     container.innerHTML = data.map(survey => `
       <div class="survey-row">
+
         <strong>${escapeHTML(survey.title)}</strong>
+
         <div class="muted">
           المكافأة المقترحة: ${money(survey.reward)}
-          — المشاركون: ${Number(survey.completed_participants || 0)}
-          من ${Number(survey.target_participants || 0)}
+          — المشاركون:
+          ${Number(survey.completed_participants || 0)}
+          من
+          ${Number(survey.target_participants || 0)}
         </div>
+
         <span class="status">
           ${escapeHTML(labels[survey.status] || survey.status)}
         </span>
+
       </div>
     `).join("");
   }
 
   function translateError(error) {
-    const text = error?.message || "حدث خطأ غير متوقع.";
+    const text =
+      error?.message || "حدث خطأ غير متوقع.";
 
     if (text.includes("Invalid login credentials")) {
       return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
     }
 
     if (text.includes("User already registered")) {
-      return "هذا البريد مسجل بالفعل. سجل الدخول بدلًا من إنشاء حساب جديد.";
+      return "هذا البريد مسجل بالفعل. استخدم بريدًا مستقلًا للشركة أو سجل الدخول.";
     }
 
     if (text.includes("row-level security")) {
@@ -537,5 +725,9 @@
     return text;
   }
 
-  document.addEventListener("DOMContentLoaded", initialize);
+  document.addEventListener(
+    "DOMContentLoaded",
+    initialize
+  );
+
 })();
