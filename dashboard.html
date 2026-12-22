@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#542b78">
+
+  <title>حسابي | رأيك يفرق</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+
+<body>
+
+  <div id="loadingScreen" class="loading-screen">
+    <div class="loader"></div>
+    <p>جارٍ تحميل حسابك...</p>
+  </div>
+
+  <div id="dashboardApp" hidden>
+
+    <header class="top-header">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">ر</span>
+        <span>رأيك يفرق</span>
+      </a>
+
+      <button id="logoutBtn" class="logout-btn" type="button">
+        تسجيل الخروج
+      </button>
+    </header>
+
+    <main class="page-container">
+
+      <section class="welcome-card">
+        <div>
+          <span class="welcome-label">مساحتك الشخصية</span>
+          <h1>أهلاً بك، <span id="userName">مستخدمنا العزيز</span></h1>
+          <p>شارك برأيك، وساهم في تطوير المنتجات والخدمات.</p>
+        </div>
+        <div class="welcome-icon">👋</div>
+      </section>
+
+      <section class="stats-grid">
+
+        <article class="stat-card">
+          <span class="stat-icon">💰</span>
+          <span class="stat-title">رصيدك الحالي</span>
+          <strong id="walletBalance">0.00 ج.م</strong>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-icon">📋</span>
+          <span class="stat-title">إجمالي مشاركاتك</span>
+          <strong id="responsesCount">0</strong>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-icon">🎁</span>
+          <span class="stat-title">المكافآت المعتمدة</span>
+          <strong id="rewardsCount">0</strong>
+        </article>
+
+      </section>
+
+      <nav class="dashboard-nav">
+        <button class="nav-btn active" data-section="surveysSection">
+          الاستطلاعات
+        </button>
+
+        <button class="nav-btn" data-section="profileSection">
+          ملفي الشخصي
+        </button>
+
+        <button class="nav-btn" data-section="walletSection">
+          المحفظة
+        </button>
+
+        <button class="nav-btn" data-section="withdrawSection">
+          طلب السحب
+        </button>
+      </nav>
+
+      <!-- الاستطلاعات -->
+
+      <section class="content-section active" id="surveysSection">
+
+        <div class="section-heading">
+          <div>
+            <h2>الاستطلاعات المتاحة</h2>
+            <p>اختر استطلاعاً مناسباً وشارك برأيك.</p>
+          </div>
+
+          <button id="refreshSurveys" class="small-btn" type="button">
+            تحديث
+          </button>
+        </div>
+
+        <div id="surveysList" class="surveys-list">
+          <div class="empty-state">جارٍ تحميل الاستطلاعات...</div>
+        </div>
+
+      </section>
+
+      <!-- نموذج الإجابة -->
+
+      <section class="content-section" id="answerSection">
+
+        <button id="backToSurveys" class="back-btn" type="button">
+          ← العودة للاستطلاعات
+        </button>
+
+        <div class="section-heading">
+          <div>
+            <h2 id="answerSurveyTitle">الإجابة على الاستطلاع</h2>
+            <p id="answerSurveyDescription"></p>
+          </div>
+        </div>
+
+        <div class="survey-info">
+          المكافأة:
+          <strong id="answerSurveyReward">0 ج.م</strong>
+        </div>
+
+        <form id="surveyAnswerForm">
+          <div id="questionsContainer"></div>
+
+          <button class="main-btn" id="submitAnswersBtn" type="submit">
+            إرسال الإجابات
+          </button>
+
+          <div id="answerMessage" class="message"></div>
+        </form>
+
+      </section>
+
+      <!-- الملف الشخصي -->
+
+      <section class="content-section" id="profileSection">
+
+        <div class="section-heading">
+          <div>
+            <h2>ملفي الشخصي</h2>
+            <p>تأكد من صحة بياناتك لتسهيل اختيار الاستطلاعات المناسبة.</p>
+          </div>
+        </div>
+
+        <form id="profileForm" class="form-card">
+
+          <label for="profileName">الاسم بالكامل</label>
+          <input id="profileName" type="text" required minlength="3">
+
+          <label for="profilePhone">رقم الهاتف</label>
+          <input id="profilePhone" type="tel">
+
+          <label for="profileGovernorate">المحافظة</label>
+          <select id="profileGovernorate">
+            <option value="">اختر المحافظة</option>
+            <option>القاهرة</option>
+            <option>الجيزة</option>
+            <option>الإسكندرية</option>
+            <option>القليوبية</option>
+            <option>الشرقية</option>
+            <option>الدقهلية</option>
+            <option>الغربية</option>
+            <option>المنوفية</option>
+            <option>البحيرة</option>
+            <option>كفر الشيخ</option>
+            <option>دمياط</option>
+            <option>بورسعيد</option>
+            <option>الإسماعيلية</option>
+            <option>السويس</option>
+            <option>شمال سيناء</option>
+            <option>جنوب سيناء</option>
+            <option>الفيوم</option>
+            <option>بني سويف</option>
+            <option>المنيا</option>
+            <option>أسيوط</option>
+            <option>سوهاج</option>
+            <option>قنا</option>
+            <option>الأقصر</option>
+            <option>أسوان</option>
+            <option>الوادي الجديد</option>
+            <option>مطروح</option>
+            <option>البحر الأحمر</option>
+          </select>
+
+          <label for="profileGender">النوع</label>
+          <select id="profileGender">
+            <option value="">اختر</option>
+            <option value="male">ذكر</option>
+            <option value="female">أنثى</option>
+          </select>
+
+          <label for="profileBirthYear">سنة الميلاد</label>
+          <input id="profileBirthYear" type="number"
+            min="1940" max="2010">
+
+          <button class="main-btn" type="submit">
+            حفظ بياناتي
+          </button>
+
+          <div id="profileMessage" class="message"></div>
+
+        </form>
+
+      </section>
+
+      <!-- المحفظة -->
+
+      <section class="content-section" id="walletSection">
+
+        <div class="section-heading">
+          <div>
+            <h2>محفظتي</h2>
+            <p>تابع رصيدك والمكافآت التي حصلت عليها.</p>
+          </div>
+        </div>
+
+        <div class="wallet-card">
+          <span>الرصيد المتاح</span>
+          <strong id="walletPageBalance">0.00 ج.م</strong>
+          <small>جنيه مصري</small>
+        </div>
+
+        <h3 class="subheading">سجل المعاملات</h3>
+
+        <div id="transactionsList" class="transactions-list">
+          <div class="empty-state">جارٍ تحميل المعاملات...</div>
+        </div>
+
+      </section>
+
+      <!-- السحب -->
+
+      <section class="content-section" id="withdrawSection">
+
+        <div class="section-heading">
+          <div>
+            <h2>طلب سحب الرصيد</h2>
+            <p>يمكنك تقديم طلب سحب لمراجعته من الإدارة.</p>
+          </div>
+        </div>
+
+        <div class="withdraw-warning">
+          طلب السحب لا يعني أن المبلغ تم تحويله.
+          سيتم تحديث حالته بعد مراجعة الإدارة وتنفيذ التحويل فعلياً.
+        </div>
+
+        <form id="withdrawForm" class="form-card">
+
+          <label for="withdrawAmount">المبلغ المطلوب بالجنيه</label>
+          <input id="withdrawAmount" type="number"
+            min="1" step="0.01" required>
+
+          <label for="withdrawMethod">وسيلة السحب</label>
+          <select id="withdrawMethod" required>
+            <option value="">اختر وسيلة السحب</option>
+            <option value="vodafone_cash">فودافون كاش</option>
+            <option value="etisalat_cash">اتصالات كاش</option>
+          </select>
+
+          <label for="withdrawNumber">رقم المحفظة</label>
+          <input id="withdrawNumber" type="tel"
+            inputmode="numeric" required>
+
+          <button class="main-btn" type="submit">
+            إرسال طلب السحب
+          </button>
+
+          <div id="withdrawMessage" class="message"></div>
+
+        </form>
+
+        <h3 class="subheading">طلبات السحب السابقة</h3>
+
+        <div id="withdrawalsList" class="transactions-list">
+          <div class="empty-state">جارٍ تحميل الطلبات...</div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <footer class="page-footer">
+      رأيك يفرق © 2026 - جميع الحقوق محفوظة
+    </footer>
+
+  </div>
+
+  <div id="globalMessage" class="global-message"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="dashboard.js"></script>
+
+</body>
+</html>
