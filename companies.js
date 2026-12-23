@@ -5,6 +5,7 @@
   const SUPABASE_KEY = "sb_publishable_DVsAAvZ5DQsjMJfTfI3WdQ_zWH8d5c5";
 
   const COMPANY_STORAGE_KEY = "ra2yak-company-auth-v1";
+  const PLATFORM_FEE_RATE = 0.20;
 
   let db = null;
   let currentUser = null;
@@ -35,12 +36,11 @@
 
   function money(value) {
     return Number(value || 0).toLocaleString("ar-EG", {
+      minimumFractionDigits: 0,
       maximumFractionDigits: 2
     }) + " جنيه";
   }
 
-  // السماح لحساب المدير الوحيد بمعاينة بوابة الشركات دون تغيير دوره.
-  // تظل سياسات RLS في Supabase هي الحماية الفعلية لعمليات قاعدة البيانات.
   async function isCompanyOrAdmin(user) {
     const PLATFORM_ADMIN_ID = "e2f8dc92-6b96-41a0-9f39-deffe7cc31a3";
 
@@ -80,7 +80,6 @@
     );
 
     bindEvents();
-
     setAuthMode("login");
 
     const { data, error } = await db.auth.getSession();
@@ -110,6 +109,7 @@
     });
 
     addQuestion();
+    updateBudget();
   }
 
   function bindEvents() {
@@ -130,9 +130,7 @@
     $("logoutBtn").addEventListener("click", async () => {
       const { error } = await db.auth.signOut();
 
-      if (error) {
-        alert(error.message);
-      }
+      if (error) alert(error.message);
     });
 
     $("participants").addEventListener("input", updateBudget);
@@ -166,7 +164,6 @@
     const password = $("password").value;
 
     $("authSubmit").disabled = true;
-
     message("authMsg", "جارٍ تنفيذ الطلب...");
 
     try {
@@ -181,9 +178,7 @@
           email,
           password,
           options: {
-            emailRedirectTo:
-              window.location.origin + "/companies.html",
-
+            emailRedirectTo: window.location.origin + "/companies.html",
             data: {
               full_name: fullName,
               account_type: "company"
@@ -242,11 +237,13 @@
     if (!allowedAccount) {
       await db.auth.signOut();
       showAuth();
+
       message(
         "authMsg",
         "هذا الحساب غير مخصص للشركات. استخدم حساب شركة مستقلًا.",
         true
       );
+
       return;
     }
 
@@ -262,31 +259,26 @@
 
     if (profileError) {
       showAuth();
-
       message(
         "authMsg",
         "تعذر قراءة بيانات الحساب: " + profileError.message,
         true
       );
-
       return;
     }
 
     if (!profile) {
       showAuth();
-
       message(
         "authMsg",
         "لم يتم إنشاء ملف الحساب بعد. أعد تسجيل الدخول.",
         true
       );
-
       return;
     }
 
     if (profile.is_active === false) {
       await db.auth.signOut();
-
       showAuth();
 
       message(
@@ -306,13 +298,11 @@
 
     if (error) {
       showAuth();
-
       message(
         "authMsg",
         "تعذر قراءة بيانات الشركة: " + error.message,
         true
       );
-
       return;
     }
 
@@ -331,7 +321,6 @@
     }
 
     currentCompany = company;
-
     $("dashboard").hidden = false;
 
     $("welcomeCompany").textContent =
@@ -343,6 +332,7 @@
       if (!notice) {
         notice = document.createElement("div");
         notice.id = "adminPreviewNotice";
+
         notice.style.cssText =
           "margin:15px 0;padding:12px 16px;border:1px solid #e7c77b;border-radius:10px;background:#fff8e7;color:#76551a;font-weight:700";
 
@@ -404,7 +394,6 @@
     }
 
     const button = $("companyForm").querySelector("button");
-
     button.disabled = true;
 
     message("companyMsg", "جارٍ حفظ بيانات الشركة...");
@@ -432,6 +421,7 @@
         if (!notice) {
           notice = document.createElement("div");
           notice.id = "adminPreviewNotice";
+
           notice.style.cssText =
             "margin:15px 0;padding:12px 16px;border:1px solid #e7c77b;border-radius:10px;background:#fff8e7;color:#76551a;font-weight:700";
 
@@ -456,7 +446,6 @@
     questionCounter++;
 
     const id = questionCounter;
-
     const item = document.createElement("div");
 
     item.className = "question-item";
@@ -572,16 +561,45 @@
     });
   }
 
+  // حساب ميزانية المكافآت وعمولة المنصة والإجمالي
   function updateBudget() {
-    const participants =
-      Number($("participants").value || 0);
+    const participants = Number($("participants").value || 0);
+    const reward = Number($("reward").value || 0);
 
-    const reward =
-      Number($("reward").value || 0);
+    const rewardBudget = participants * reward;
+    const platformFee = rewardBudget * PLATFORM_FEE_RATE;
+    const totalBudget = rewardBudget + platformFee;
 
-    $("budgetBox").textContent =
-      "ميزانية المكافآت المقترحة: " +
-      money(participants * reward);
+    const rewardElement = $("rewardBudget");
+    const feeElement = $("platformFee");
+    const totalElement = $("totalBudget");
+
+    if (rewardElement) {
+      rewardElement.textContent =
+        participants > 0 && reward > 0
+          ? money(rewardBudget)
+          : "—";
+    }
+
+    if (feeElement) {
+      feeElement.textContent =
+        participants > 0 && reward > 0
+          ? money(platformFee)
+          : "—";
+    }
+
+    if (totalElement) {
+      totalElement.textContent =
+        participants > 0 && reward > 0
+          ? money(totalBudget)
+          : "—";
+    }
+
+    return {
+      rewardBudget,
+      platformFee,
+      totalBudget
+    };
   }
 
   async function createSurvey(event) {
@@ -593,23 +611,15 @@
         "يجب تسجيل بيانات الشركة أولًا.",
         true
       );
-
       return;
     }
 
     const title = $("surveyTitle").value.trim();
+    const description = $("surveyDescription").value.trim();
+    const audience = $("audience").value.trim();
 
-    const description =
-      $("surveyDescription").value.trim();
-
-    const audience =
-      $("audience").value.trim();
-
-    const participants =
-      Number($("participants").value);
-
-    const reward =
-      Number($("reward").value);
+    const participants = Number($("participants").value);
+    const reward = Number($("reward").value);
 
     if (!title || !description || !audience) {
       message("surveyMsg", "أكمل بيانات الاستطلاع.", true);
@@ -622,20 +632,24 @@
         "عدد المشاركين يجب أن يكون رقمًا صحيحًا أكبر من صفر.",
         true
       );
-
       return;
     }
 
-    if (!Number.isFinite(reward) || reward < 0) {
-      message("surveyMsg", "المكافأة المقترحة غير صحيحة.", true);
+    if (!Number.isFinite(reward) || reward <= 0) {
+      message(
+        "surveyMsg",
+        "المكافأة يجب أن تكون أكبر من صفر.",
+        true
+      );
       return;
     }
+
+    const budget = updateBudget();
 
     let questions;
 
     try {
       questions = collectQuestions();
-
     } catch (error) {
       message("surveyMsg", error.message, true);
       return;
@@ -645,7 +659,6 @@
       $("surveyForm").querySelector("button[type='submit']");
 
     button.disabled = true;
-
     message("surveyMsg", "جارٍ إرسال الاستطلاع...");
 
     try {
@@ -686,7 +699,6 @@
           questionsError.message,
           true
         );
-
         return;
       }
 
@@ -698,7 +710,13 @@
 
       message(
         "surveyMsg",
-        "تم إرسال طلب الاستطلاع بنجاح. الطلب قيد مراجعة الإدارة ولم يتم نشره بعد."
+        "تم إرسال طلب الاستطلاع بنجاح. ميزانية المكافآت التقديرية: " +
+        money(budget.rewardBudget) +
+        "، عمولة المنصة 20%: " +
+        money(budget.platformFee) +
+        "، الإجمالي التقديري: " +
+        money(budget.totalBudget) +
+        ". الطلب قيد مراجعة الإدارة ولم يتم نشره بعد."
       );
 
       await loadSurveys();
@@ -715,7 +733,6 @@
     if (!currentCompany) return;
 
     const container = $("surveyList");
-
     container.textContent = "جارٍ تحميل الاستطلاعات...";
 
     const { data, error } = await db
@@ -729,14 +746,11 @@
     if (error) {
       container.textContent =
         "تعذر تحميل الاستطلاعات: " + error.message;
-
       return;
     }
 
     if (!data || data.length === 0) {
-      container.textContent =
-        "لا توجد استطلاعات حتى الآن.";
-
+      container.textContent = "لا توجد استطلاعات حتى الآن.";
       return;
     }
 
