@@ -185,9 +185,24 @@
 
           <div>
             <label>المكافأة المقترحة لكل مشارك (جنيه)</label>
-            <input id="reward" type="number" min="0" step="0.01" required>
+            <input id="reward" type="number" min="0.01" step="0.01" required>
           </div>
         </div>
+
+        <div class="budget" id="budgetBox">
+          <h4>تقدير ميزانية الاستطلاع</h4>
+          <p>ميزانية مكافآت المشاركين: <strong id="rewardBudget">—</strong></p>
+          <p>عمولة منصة رأيك يفرق (20%): <strong id="platformFee">—</strong></p>
+          <hr>
+          <p>إجمالي المبلغ المطلوب: <strong id="totalBudget">—</strong></p>
+        </div>
+
+        <p class="note">
+          هذه تكلفة تقديرية بناءً على عدد المشاركين والمكافأة المحددة.
+          يتم تأكيد المبلغ النهائي بعد مراجعة الإدارة.
+          لا يتم نشر الاستطلاع أو تحصيل أي مبلغ تلقائياً بمجرد إرسال الطلب.
+          يتم النشر فقط بعد تأكيد استلام المبلغ فعلياً من الإدارة.
+        </p>
 
         <div class="question-head">
           <h4>أسئلة الاستطلاع</h4>
@@ -196,14 +211,6 @@
 
         <div id="questions"></div>
 
-        <div class="budget" id="budgetBox">ميزانية المكافآت المقترحة: —</div>
-
-        <p class="note">
-          التكلفة النهائية وعمولة المنصة يتم تأكيدهما بعد مراجعة الطلب.
-          إرسال الطلب لا يعني نشر الاستطلاع أو تحصيل الأموال تلقائياً.
-        </p>
-
-        <!-- تم إصلاح نوع زر الإرسال -->
         <button type="submit" class="btn">إرسال طلب الاستطلاع للمراجعة</button>
         <p class="msg" id="surveyMsg"></p>
 
@@ -247,7 +254,7 @@
 <footer>رأيك يفرق — رأي العميل بداية التطوير والنجاح.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="companies.js?v=20261223-3"></script>
+<script src="companies.js?v=20261223-budget-1"></script>
 
 </body>
 </html>
