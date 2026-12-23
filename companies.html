@@ -57,40 +57,28 @@
     <article class="benefit-card" id="custom-surveys">
       <span class="benefit-number">01</span>
       <h3>استطلاعات مخصصة</h3>
-      <p>
-        أنشئوا استطلاعاً يتناسب مع أهداف شركتكم،
-        واكتبوا الأسئلة التي تساعدكم على فهم عملائكم.
-      </p>
+      <p>أنشئوا استطلاعاً يتناسب مع أهداف شركتكم، واكتبوا الأسئلة التي تساعدكم على فهم عملائكم.</p>
       <a href="#portal">ابدأ إعداد استطلاع ←</a>
     </article>
 
     <article class="benefit-card" id="target-audience">
       <span class="benefit-number">02</span>
       <h3>جمهور مستهدف</h3>
-      <p>
-        حددوا الفئة التي ترغبون في معرفة رأيها،
-        مع توضيح خصائص الجمهور المطلوب في طلب الاستطلاع.
-      </p>
+      <p>حددوا الفئة التي ترغبون في معرفة رأيها، مع توضيح خصائص الجمهور المطلوب في طلب الاستطلاع.</p>
       <a href="#portal">حدد جمهورك ←</a>
     </article>
 
     <article class="benefit-card" id="results">
       <span class="benefit-number">03</span>
       <h3>نتائج قابلة للتحليل</h3>
-      <p>
-        تساعدكم الإجابات المنظمة على التعرف على آراء المشاركين
-        ومراجعة الردود والاستفادة منها في تطوير أعمالكم.
-      </p>
+      <p>تساعدكم الإجابات المنظمة على التعرف على آراء المشاركين ومراجعة الردود والاستفادة منها.</p>
       <a href="#portal">ابدأ طلب البحث ←</a>
     </article>
 
     <article class="benefit-card" id="clear-contract">
       <span class="benefit-number">04</span>
       <h3>طلب تعاقد واضح</h3>
-      <p>
-        أرسلوا بيانات شركتكم وتفاصيل الاستطلاع،
-        لتتم مراجعة الطلب وتأكيد الميزانية قبل النشر.
-      </p>
+      <p>أرسلوا بيانات شركتكم وتفاصيل الاستطلاع، لتتم مراجعة الطلب وتأكيد الميزانية قبل النشر.</p>
       <a href="#portal">انتقل إلى بوابة التعاقد ←</a>
     </article>
 
@@ -180,21 +168,38 @@
         <div class="row">
           <div>
             <label>عدد المشاركين المطلوب</label>
-            <input id="participants" type="number" min="1" max="100000" required>
+            <input
+              id="participants"
+              type="number"
+              lang="en"
+              dir="ltr"
+              inputmode="numeric"
+              min="1"
+              max="100000"
+              step="1"
+              required>
           </div>
 
           <div>
             <label>المكافأة المقترحة لكل مشارك (جنيه)</label>
-            <input id="reward" type="number" min="0.01" step="0.01" required>
+            <input
+              id="reward"
+              type="number"
+              lang="en"
+              dir="ltr"
+              inputmode="decimal"
+              min="0.01"
+              step="0.01"
+              required>
           </div>
         </div>
 
         <div class="budget" id="budgetBox">
           <h4>تقدير ميزانية الاستطلاع</h4>
-          <p>ميزانية مكافآت المشاركين: <strong id="rewardBudget">—</strong></p>
-          <p>عمولة منصة رأيك يفرق (20%): <strong id="platformFee">—</strong></p>
+          <p>ميزانية مكافآت المشاركين: <strong id="rewardBudget" dir="ltr">—</strong></p>
+          <p>عمولة منصة رأيك يفرق (20%): <strong id="platformFee" dir="ltr">—</strong></p>
           <hr>
-          <p>إجمالي المبلغ المطلوب: <strong id="totalBudget">—</strong></p>
+          <p>إجمالي المبلغ المطلوب: <strong id="totalBudget" dir="ltr">—</strong></p>
         </div>
 
         <p class="note">
@@ -254,7 +259,7 @@
 <footer>رأيك يفرق — رأي العميل بداية التطوير والنجاح.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="companies.js?v=20261223-budget-1"></script>
+<script src="companies.js?v=20261223-budget-2"></script>
 
 </body>
 </html>
